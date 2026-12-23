@@ -8,12 +8,6 @@ license.workspace = true
 name = "clash-verge-cust"
 path = "src/main.rs"
 
-# cargo-generate-rpm 打包资产（rpm 仅 x86_64/aarch64；主二进制由工具自动收入 /usr/bin）
-[package.metadata.generate-rpm.assets]
-verge-mihomo = { source = "../../dist/verge-mihomo", dest = "/usr/bin/verge-mihomo", mode = "755" }
-desktop = { source = "../../scripts/clash-verge-cust.desktop", dest = "/usr/share/applications/clash-verge-cust.desktop", mode = "644" }
-icon = { source = "../../assets/icon.png", dest = "/usr/share/icons/hicolor/256x256/apps/clash-verge-cust.png", mode = "644" }
-
 [build-dependencies]
 winresource = "0.1"
 

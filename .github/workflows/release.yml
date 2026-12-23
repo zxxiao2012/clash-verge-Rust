@@ -51,7 +51,8 @@ jobs:
         shell: pwsh
         run: |
           choco install nsis -y
-          & "C:\Program Files (x86)\NSIS\makensis.exe" /DVERSION=${{ github.ref_name }} /DARCH=${{ matrix.arch }} /DDIST=dist scripts/installer.nsh
+          # NSIS 把相对路径解析到脚本所在目录，必须传绝对路径
+          & "C:\Program Files (x86)\NSIS\makensis.exe" /DVERSION=${{ github.ref_name }} /DARCH=${{ matrix.arch }} "/DDIST=${{ github.workspace }}/dist" scripts/installer.nsh
       - uses: actions/upload-artifact@v4
         with:
           name: windows-${{ matrix.arch }}
@@ -152,8 +153,17 @@ jobs:
           dpkg-deb --build dist/pkg "dist/Clash.Verge_${VER}_${{ matrix.arch }}.deb"
       - name: Package rpm
         run: |
-          cargo install cargo-generate-rpm --locked
-          cargo generate-rpm --target ${{ matrix.target }} -o "dist/Clash.Verge_${{ github.ref_name }}_${{ matrix.rpmarch }}.rpm"
+          sudo apt-get install -y rpm
+          VER="${GITHUB_REF_NAME#v}"
+          RB="$PWD/dist/rpmbuild"
+          mkdir -p "$RB/BUILD" "$RB/BUILDROOT" "$RB/RPMS" "$RB/SOURCES" "$RB/SPECS" "$RB/SRPMS"
+          BR="$RB/BUILDROOT/clash-verge-cust-$VER-1.${{ matrix.rpmarch }}"
+          mkdir -p "$BR"
+          cp -r dist/stage/usr "$BR/"
+          rpmbuild --define "_topdir $RB" --define "ver $VER" --target ${{ matrix.rpmarch }} \
+            -bb scripts/clash-verge-cust.spec
+          mv "$RB/RPMS/${{ matrix.rpmarch }}/clash-verge-cust-"*.rpm \
+             "dist/Clash.Verge_${GITHUB_REF_NAME}_${{ matrix.rpmarch }}.rpm"
       - uses: actions/upload-artifact@v4
         with:
           name: linux-${{ matrix.arch }}
