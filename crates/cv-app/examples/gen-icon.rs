@@ -133,7 +133,7 @@ fn bmp_frame(size: usize, rgba: &[u8]) -> Vec<u8> {
 /// ICO 容器：ICONDIR(6B) + 每帧 ICONDIRENTRY(16B) + BMP 帧数据
 fn build_ico(frames: &[(usize, Vec<u8>)]) -> Vec<u8> {
     let mut out = Vec::new();
-    out.extend_from_slice(&[0, 1]); // 保留字, 类型 1=ICO
+    out.extend_from_slice(&[0, 0, 1, 0]); // 保留字(2B=0), 类型(2B=1=ICO)
     out.extend_from_slice(&(frames.len() as u16).to_le_bytes());
     let mut offset = 6 + 16 * frames.len();
     for (size, data) in frames {
