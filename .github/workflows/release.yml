@@ -147,7 +147,7 @@ jobs:
           targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
       - name: Download sidecar & geo
-        run: ./scripts/fetch-sidecar.sh "${{ matrix.mihomo }}" dist
+        run: bash scripts/fetch-sidecar.sh "${{ matrix.mihomo }}" dist
       - name: Build
         env:
           CC_armv7_unknown_linux_gnueabihf: arm-linux-gnueabihf-gcc
