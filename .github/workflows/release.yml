@@ -71,7 +71,7 @@ jobs:
             target: aarch64-apple-darwin
             mihomo: mihomo-darwin-arm64-go122
           - arch: x64
-            runs: macos-13
+            runs: macos-latest
             target: x86_64-apple-darwin
             mihomo: mihomo-darwin-amd64-v2-go122
     steps:
@@ -82,7 +82,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Download sidecar & geo
         run: |
-          ./scripts/fetch-sidecar.sh "${{ matrix.mihomo }}" dist
+          bash scripts/fetch-sidecar.sh "${{ matrix.mihomo }}" dist
       - name: Build
         run: cargo build --release -p cv-app --target ${{ matrix.target }}
       - name: Make app bundle
