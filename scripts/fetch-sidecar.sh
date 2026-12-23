@@ -6,7 +6,7 @@ set -euo pipefail
 NAME="${1:?mihomo asset name, e.g. mihomo-linux-amd64-v2}"
 DIST="${2:-dist}"
 
-VER="$(curl -fsSL https://github.com/MetaCubeX/mihomo/releases/latest/download/version.txt | tr -d '[:space:]')"
+VER="$(curl -fsSL https://github.com/MetaCubeX/mihomo/releases/latest/download/version.txt | tr -d '[:space:]' | sed 's/^v//')"
 echo "mihomo version: ${VER}"
 
 mkdir -p "${DIST}/resources"

@@ -4,7 +4,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$ver = (Invoke-RestMethod "https://github.com/MetaCubeX/mihomo/releases/latest/download/version.txt").Trim()
+$ver = (Invoke-RestMethod "https://github.com/MetaCubeX/mihomo/releases/latest/download/version.txt").Trim().TrimStart("v")
 Write-Host "mihomo version: $ver"
 
 New-Item -ItemType Directory -Force "$Dist/resources" | Out-Null
