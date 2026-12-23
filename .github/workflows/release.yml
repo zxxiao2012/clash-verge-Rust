@@ -157,9 +157,8 @@ jobs:
           VER="${GITHUB_REF_NAME#v}"
           RB="$PWD/dist/rpmbuild"
           mkdir -p "$RB/BUILD" "$RB/BUILDROOT" "$RB/RPMS" "$RB/SOURCES" "$RB/SPECS" "$RB/SRPMS"
-          BR="$RB/BUILDROOT/clash-verge-cust-$VER-1.${{ matrix.rpmarch }}"
-          mkdir -p "$BR"
-          cp -r dist/stage/usr "$BR/"
+          # 树布到 SOURCES，由 spec 的 %install 复制进 buildroot（rpm4/rpm6 行为一致）
+          cp -r dist/stage/usr "$RB/SOURCES/"
           rpmbuild --define "_topdir $RB" --define "ver $VER" --target ${{ matrix.rpmarch }} \
             -bb scripts/clash-verge-cust.spec
           mv "$RB/RPMS/${{ matrix.rpmarch }}/clash-verge-cust-"*.rpm \

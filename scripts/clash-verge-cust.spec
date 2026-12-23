@@ -1,5 +1,6 @@
 # rpm 打包 spec（CI 中由 rpmbuild 使用，版本经 --define "ver N.N.N" 传入）
-# BUILDROOT 已由 CI 预先布好（复用 deb 的 dist/stage/usr 树）
+# 兼容 rpm4/rpm6：在 %install 里显式布树（rpm6 会忽略预置的 BUILDROOT，
+# 自行拼 BUILD/...-build/BUILDROOT），并显式声明 BuildRoot。
 %global debug_package %{nil}
 %define __os_install_post %{nil}
 
@@ -9,10 +10,20 @@ Release:        1
 Summary:        Clash GUI in Rust (port of Clash Verge Rev)
 License:        GPL-3.0-or-later
 AutoReqProv:    no
+BuildRoot:      %{_topdir}/BUILDROOT/%{name}-%{version}-%{release}.%{_arch}
 
 %description
 Clash Verge Cust — pure-Rust port of Clash Verge Rev, with mihomo sidecar,
 subscription management, proxy groups, traffic/connection monitoring, tray.
+
+%prep
+
+%build
+
+%install
+rm -rf "%{buildroot}"
+mkdir -p "%{buildroot}"
+cp -r "%{_sourcedir}/usr" "%{buildroot}/"
 
 %files
 %attr(755,root,root) /usr/bin/clash-verge-cust
