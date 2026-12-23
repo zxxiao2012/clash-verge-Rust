@@ -12,9 +12,9 @@ echo "mihomo version: ${VER}"
 mkdir -p "${DIST}/resources"
 BASE="https://github.com/MetaCubeX/mihomo/releases/download/v${VER}"
 
-EXT="zip"
+EXT="gz"
 case "${NAME}" in
-  mihomo-darwin-*) EXT="gz" ;;
+  mihomo-windows-*) EXT="zip" ;;
 esac
 
 URL="${BASE}/${NAME}-v${VER}.${EXT}"

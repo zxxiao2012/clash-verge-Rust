@@ -42,7 +42,7 @@ jobs:
         shell: pwsh
         run: |
           Copy-Item target/${{ matrix.target }}/release/clash-verge-cust.exe dist/
-          cargo run -p cv-app --example gen-icon -- dist
+          Copy-Item assets/icon.ico dist/icon.ico
       - name: Portable zip
         shell: pwsh
         run: |
@@ -132,14 +132,15 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install build deps
         run: |
-          sudo apt-get update
           if [ "${{ matrix.arch }}" = "armhf" ]; then
             sudo dpkg --add-architecture armhf
+            sudo apt-get update
             sudo apt-get install -y \
               gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf pkg-config \
               libgtk-3-dev:armhf libayatana-appindicator3-dev:armhf librsvg2-dev:armhf \
               libxdo-dev:armhf file
           else
+            sudo apt-get update
             sudo apt-get install -y libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev file
           fi
       - uses: dtolnay/rust-toolchain@stable
@@ -168,7 +169,7 @@ jobs:
           cp dist/resources/* "$STG/usr/share/clash-verge-cust/resources/" 2>/dev/null || true
           cp assets/icon.png "$STG/usr/share/icons/hicolor/256x256/apps/clash-verge-cust.png"
           cp scripts/clash-verge-cust.desktop "$STG/usr/share/applications/"
-          printf 'Package: clash-verge-cust\nVersion: %s\nArchitecture: %s\nMaintainer: ClashVergeCust\nDepends: libgtk-3-0, libayatana-appindicator3-1\nDescription: Clash GUI in Rust (port of Clash Verge Rev)\n' "${VER#v}" "${{ matrix.debarch }}" > dist/pkg/DEBIAN/control
+          printf 'Package: clash-verge-cust\nVersion: %s\nArchitecture: %s\nMaintainer: ClashVergeCust\nDepends: libgtk-3-0t64 | libgtk-3-0, libayatana-appindicator3-1\nDescription: Clash GUI in Rust (port of Clash Verge Rev)\n' "${VER#v}" "${{ matrix.debarch }}" > dist/pkg/DEBIAN/control
           cp -r "$STG/usr" dist/pkg/
           dpkg-deb --build dist/pkg "dist/Clash.Verge_${VER}_${{ matrix.arch }}.deb"
       - name: Package rpm
