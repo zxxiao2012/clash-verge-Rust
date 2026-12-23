@@ -1,0 +1,349 @@
+﻿cargo :    Compiling cv-app v0.1.0 (D:\ClashVergeCust\crates\cv-app)
+At line:1 char:587
++ ... utputRendering = 'PlainText' } catch {} } }; cargo build 2>&1 | Out-F ...
++                                                  ~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (   Compiling cv...\crates\cv-app):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+error[E0061]: this function takes 1 argument but 0 arguments were supplied
+  --> crates\cv-app\src\app.rs:99:35
+   |
+99 |                         "core" => cv_core::dirs::locate_core()
+   |                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^-- argument #1 of type `Option<&str>` is missing
+   |
+note: function defined here
+  --> crates\cv-core\src\dirs.rs:84:8
+   |
+84 | pub fn locate_core(explicit: Option<&str>) -> Option<PathBuf> {
+   |        ^^^^^^^^^^^
+help: provide the argument
+   |
+99 |                         "core" => cv_core::dirs::locate_core(/* Option<&str> */)
+   |                                                              ++++++++++++++++++
+
+error[E0308]: mismatched types
+   --> crates\cv-app\src\app.rs:256:93
+    |
+256 | ...                   let mem = self.state.conns.as_ref().map(|c| c.memory).unwrap_or(0);
+    |                                                                             --------- ^ expected `f64`, found int
+eger
+    |                                                                             |
+    |                                                                             arguments to this method are incorrec
+t
+    |
+help: the return type of this call is `{integer}` due to the type of the argument passed
+   --> crates\cv-app\src\app.rs:256:39
+    |
+256 | ...                   let mem = self.state.conns.as_ref().map(|c| c.memory).unwrap_or(0);
+    |                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^-^
+    |                                                                                       |
+    |                                                                                       this argument influences th
+e return type of `unwrap_or`
+note: method defined here
+   --> /rustc/59807616e1fa2540724bfbac14d7976d7e4a3860/library\core\src\option.rs:1038:17
+help: use a float literal
+    |
+256 |                             let mem = self.state.conns.as_ref().map(|c| c.memory).unwrap_or(0.0);
+    |                                                                                              ++
+
+error[E0308]: arguments to this function are incorrect
+   --> crates\cv-app\src\app.rs:309:40
+    |
+309 |                         Page::Rules => ui::rules::show(ui, self),
+    |                                        ^^^^^^^^^^^^^^^ --  ---- expected `&mut Ui`, found `&mut app::App`
+    |                                                        |
+    |                                                        expected `&mut app::App`, found `&mut Ui`
+    |
+note: function defined here
+   --> crates\cv-app\src\ui\rules.rs:22:8
+    |
+ 22 | pub fn show(app: &mut App, ui: &mut egui::Ui) {
+    |        ^^^^
+help: swap these arguments
+    |
+309 -                         Page::Rules => ui::rules::show(ui, self),
+309 +                         Page::Rules => ui::rules::show(self, ui),
+    |
+
+error[E0308]: arguments to this function are incorrect
+   --> crates\cv-app\src\app.rs:311:39
+    |
+311 |                         Page::Test => ui::test::show(ui, self),
+    |                                       ^^^^^^^^^^^^^^ --  ---- expected `&mut Ui`, found `&mut app::App`
+    |                                                      |
+    |                                                      expected `&mut app::App`, found `&mut Ui`
+    |
+note: function defined here
+   --> crates\cv-app\src\ui\test.rs:6:8
+    |
+  6 | pub fn show(app: &mut App, ui: &mut egui::Ui) {
+    |        ^^^^
+help: swap these arguments
+    |
+311 -                         Page::Test => ui::test::show(ui, self),
+311 +                         Page::Test => ui::test::show(self, ui),
+    |
+
+error[E0609]: no field `name` on type `&ProxyItem`
+   --> crates\cv-app\src\tray.rs:115:25
+    |
+115 |                 name: p.name.clone(),
+    |                         ^^^^ unknown field
+    |
+    = note: available fields are: `type`, `now`, `all`, `history`, `udp`, `alive`
+
+error[E0599]: no method named `unwrap_or_default` found for struct `std::vec::Vec<std::string::String>` in the current 
+scope
+   --> crates\cv-app\src\tray.rs:117:38
+    |
+117 |                 nodes: p.all.clone().unwrap_or_default().into_iter().take(30).collect(),
+    |                                      ^^^^^^^^^^^^^^^^^ method not found in `std::vec::Vec<std::string::String>`
+
+error[E0061]: this function takes 3 arguments but 2 arguments were supplied
+  --> crates\cv-app\src\ui\home.rs:70:32
+   |
+70 | ...                   if switch(ui, s.verge.enable_system_proxy).clicked() {
+   |                          ^^^^^^--------------------------------- argument #3 of type `&Palette` is missing
+   |
+note: function defined here
+  --> crates\cv-app\src\ui\mod.rs:93:8
+   |
+93 | pub fn switch(ui: &mut egui::Ui, on: bool, p: &Palette) -> egui::Response {
+   |        ^^^^^^                              -----------
+help: provide the argument
+   |
+70 |                             if switch(ui, s.verge.enable_system_proxy, /* &Palette */).clicked() {
+   |                                                                      ++++++++++++++++
+
+error[E0061]: this function takes 3 arguments but 2 arguments were supplied
+  --> crates\cv-app\src\ui\home.rs:90:32
+   |
+90 | ...                   if switch(ui, s.verge.enable_tun_mode).clicked() {
+   |                          ^^^^^^----------------------------- argument #3 of type `&Palette` is missing
+   |
+note: function defined here
+  --> crates\cv-app\src\ui\mod.rs:93:8
+   |
+93 | pub fn switch(ui: &mut egui::Ui, on: bool, p: &Palette) -> egui::Response {
+   |        ^^^^^^                              -----------
+help: provide the argument
+   |
+90 |                             if switch(ui, s.verge.enable_tun_mode, /* &Palette */).clicked() {
+   |                                                                  ++++++++++++++++
+
+error[E0061]: this function takes 2 arguments but 1 argument was supplied
+   --> crates\cv-app\src\ui\home.rs:211:85
+    |
+211 | ...                   ui.label(RichText::new(format!("{delay} ms")).color(delay_color(delay)));
+    |                                                                           ^^^^^^^^^^^------- argument #2 of type 
+`&Palette` is missing
+    |
+note: function defined here
+   --> crates\cv-app\src\ui\mod.rs:63:8
+    |
+ 63 | pub fn delay_color(delay: u32, p: &Palette) -> Color32 {
+    |        ^^^^^^^^^^^             -----------
+help: provide the argument
+    |
+211 |                                 ui.label(RichText::new(format!("{delay} ms")).color(delay_color(delay, /* &Palett
+e */)));
+    |                                                                                                      ++++++++++++
+++++
+
+error[E0063]: missing fields `desc`, `interval` and `user_agent` in initializer of `Cmd`
+  --> crates\cv-app\src\ui\profiles.rs:28:26
+   |
+28 |                 app.send(crate::worker::Cmd::ImportUrl { name: n, url: u });
+   |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ missing `desc`, `interval` and `user_agent`
+
+error[E0061]: this function takes 2 arguments but 1 argument was supplied
+   --> crates\cv-app\src\ui\proxies.rs:100:40
+    |
+100 | ...                   .color(delay_color(d)),
+    |                              ^^^^^^^^^^^--- argument #2 of type `&Palette` is missing
+    |
+note: function defined here
+   --> crates\cv-app\src\ui\mod.rs:63:8
+    |
+ 63 | pub fn delay_color(delay: u32, p: &Palette) -> Color32 {
+    |        ^^^^^^^^^^^             -----------
+help: provide the argument
+    |
+100 |                                 .color(delay_color(d, /* &Palette */)),
+    |                                                     ++++++++++++++++
+
+error[E0061]: this function takes 3 arguments but 2 arguments were supplied
+  --> crates\cv-app\src\ui\settings.rs:35:16
+   |
+35 |             if switch(ui, on).clicked() {
+   |                ^^^^^^-------- argument #3 of type `&Palette` is missing
+   |
+note: function defined here
+  --> crates\cv-app\src\ui\mod.rs:93:8
+   |
+93 | pub fn switch(ui: &mut egui::Ui, on: bool, p: &Palette) -> egui::Response {
+   |        ^^^^^^                              -----------
+help: provide the argument
+   |
+35 |             if switch(ui, on, /* &Palette */).clicked() {
+   |                             ++++++++++++++++
+
+error[E0061]: this function takes 3 arguments but 2 arguments were supplied
+  --> crates\cv-app\src\ui\settings.rs:41:16
+   |
+41 |             if switch(ui, on).clicked() {
+   |                ^^^^^^-------- argument #3 of type `&Palette` is missing
+   |
+note: function defined here
+  --> crates\cv-app\src\ui\mod.rs:93:8
+   |
+93 | pub fn switch(ui: &mut egui::Ui, on: bool, p: &Palette) -> egui::Response {
+   |        ^^^^^^                              -----------
+help: provide the argument
+   |
+41 |             if switch(ui, on, /* &Palette */).clicked() {
+   |                             ++++++++++++++++
+
+error[E0061]: this function takes 3 arguments but 2 arguments were supplied
+  --> crates\cv-app\src\ui\settings.rs:47:16
+   |
+47 |             if switch(ui, on).clicked() {
+   |                ^^^^^^-------- argument #3 of type `&Palette` is missing
+   |
+note: function defined here
+  --> crates\cv-app\src\ui\mod.rs:93:8
+   |
+93 | pub fn switch(ui: &mut egui::Ui, on: bool, p: &Palette) -> egui::Response {
+   |        ^^^^^^                              -----------
+help: provide the argument
+   |
+47 |             if switch(ui, on, /* &Palette */).clicked() {
+   |                             ++++++++++++++++
+
+error[E0061]: this function takes 3 arguments but 2 arguments were supplied
+  --> crates\cv-app\src\ui\settings.rs:91:16
+   |
+91 |             if switch(ui, on).clicked() {
+   |                ^^^^^^-------- argument #3 of type `&Palette` is missing
+   |
+note: function defined here
+  --> crates\cv-app\src\ui\mod.rs:93:8
+   |
+93 | pub fn switch(ui: &mut egui::Ui, on: bool, p: &Palette) -> egui::Response {
+   |        ^^^^^^                              -----------
+help: provide the argument
+   |
+91 |             if switch(ui, on, /* &Palette */).clicked() {
+   |                             ++++++++++++++++
+
+error[E0061]: this function takes 3 arguments but 2 arguments were supplied
+  --> crates\cv-app\src\ui\settings.rs:97:16
+   |
+97 |             if switch(ui, on).clicked() {
+   |                ^^^^^^-------- argument #3 of type `&Palette` is missing
+   |
+note: function defined here
+  --> crates\cv-app\src\ui\mod.rs:93:8
+   |
+93 | pub fn switch(ui: &mut egui::Ui, on: bool, p: &Palette) -> egui::Response {
+   |        ^^^^^^                              -----------
+help: provide the argument
+   |
+97 |             if switch(ui, on, /* &Palette */).clicked() {
+   |                             ++++++++++++++++
+
+error[E0061]: this function takes 3 arguments but 2 arguments were supplied
+   --> crates\cv-app\src\ui\settings.rs:118:16
+    |
+118 |             if switch(ui, on).clicked() {
+    |                ^^^^^^-------- argument #3 of type `&Palette` is missing
+    |
+note: function defined here
+   --> crates\cv-app\src\ui\mod.rs:93:8
+    |
+ 93 | pub fn switch(ui: &mut egui::Ui, on: bool, p: &Palette) -> egui::Response {
+    |        ^^^^^^                              -----------
+help: provide the argument
+    |
+118 |             if switch(ui, on, /* &Palette */).clicked() {
+    |                             ++++++++++++++++
+
+error[E0061]: this function takes 3 arguments but 2 arguments were supplied
+   --> crates\cv-app\src\ui\settings.rs:145:16
+    |
+145 |             if switch(ui, on).clicked() {
+    |                ^^^^^^-------- argument #3 of type `&Palette` is missing
+    |
+note: function defined here
+   --> crates\cv-app\src\ui\mod.rs:93:8
+    |
+ 93 | pub fn switch(ui: &mut egui::Ui, on: bool, p: &Palette) -> egui::Response {
+    |        ^^^^^^                              -----------
+help: provide the argument
+    |
+145 |             if switch(ui, on, /* &Palette */).clicked() {
+    |                             ++++++++++++++++
+
+error[E0061]: this function takes 3 arguments but 2 arguments were supplied
+   --> crates\cv-app\src\ui\settings.rs:154:16
+    |
+154 |             if switch(ui, on).clicked() {
+    |                ^^^^^^-------- argument #3 of type `&Palette` is missing
+    |
+note: function defined here
+   --> crates\cv-app\src\ui\mod.rs:93:8
+    |
+ 93 | pub fn switch(ui: &mut egui::Ui, on: bool, p: &Palette) -> egui::Response {
+    |        ^^^^^^                              -----------
+help: provide the argument
+    |
+154 |             if switch(ui, on, /* &Palette */).clicked() {
+    |                             ++++++++++++++++
+
+error[E0061]: this function takes 3 arguments but 2 arguments were supplied
+   --> crates\cv-app\src\ui\settings.rs:175:16
+    |
+175 |             if switch(ui, on).clicked() {
+    |                ^^^^^^-------- argument #3 of type `&Palette` is missing
+    |
+note: function defined here
+   --> crates\cv-app\src\ui\mod.rs:93:8
+    |
+ 93 | pub fn switch(ui: &mut egui::Ui, on: bool, p: &Palette) -> egui::Response {
+    |        ^^^^^^                              -----------
+help: provide the argument
+    |
+175 |             if switch(ui, on, /* &Palette */).clicked() {
+    |                             ++++++++++++++++
+
+error[E0061]: this function takes 3 arguments but 2 arguments were supplied
+   --> crates\cv-app\src\ui\settings.rs:181:16
+    |
+181 |             if switch(ui, on).clicked() {
+    |                ^^^^^^-------- argument #3 of type `&Palette` is missing
+    |
+note: function defined here
+   --> crates\cv-app\src\ui\mod.rs:93:8
+    |
+ 93 | pub fn switch(ui: &mut egui::Ui, on: bool, p: &Palette) -> egui::Response {
+    |        ^^^^^^                              -----------
+help: provide the argument
+    |
+181 |             if switch(ui, on, /* &Palette */).clicked() {
+    |                             ++++++++++++++++
+
+error[E0308]: mismatched types
+  --> crates\cv-app\src\ui\test.rs:22:21
+   |
+22 |                 for (name, url) in items {
+   |                     ^^^^^^^^^^^    ----- this is an iterator with items of type `(std::string::String, std::string
+::String, SiteStatus)`
+   |                     |
+   |                     expected a tuple with 3 elements, found one with 2 elements
+   |
+   = note: expected tuple `(std::string::String, std::string::String, SiteStatus)`
+              found tuple `(_, _)`
+
+Some errors have detailed explanations: E0061, E0063, E0308, E0599, E0609.
+For more information about an error, try `rustc --explain E0061`.
+error: could not compile `cv-app` (bin "clash-verge-cust") due to 22 previous errors

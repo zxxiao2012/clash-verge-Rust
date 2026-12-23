@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Clash Verge Cust
+GenericName=Proxy Client
+Comment=Clash GUI in Rust (port of Clash Verge Rev)
+Exec=clash-verge-cust
+Terminal=false
+Categories=Network;Utility;
+Icon=clash-verge-cust
+StartupWMClass=clash-verge-cust

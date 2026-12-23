@@ -1,0 +1,204 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows:
+    name: windows ${{ matrix.arch }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            target: x86_64-pc-windows-msvc
+            mihomo: mihomo-windows-amd64-v2
+          - arch: arm64
+            target: aarch64-pc-windows-msvc
+            mihomo: mihomo-windows-arm64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+      - name: Download sidecar & geo
+        shell: pwsh
+        run: ./scripts/fetch-sidecar.ps1 -Mihomo $env:MIHOMO -Dist dist
+        env:
+          MIHOMO: ${{ matrix.mihomo }}
+      - name: Build
+        run: cargo build --release -p cv-app --target ${{ matrix.target }}
+      - name: Stage dist
+        shell: pwsh
+        run: |
+          Copy-Item target/${{ matrix.target }}/release/clash-verge-cust.exe dist/
+          cargo run -p cv-app --example gen-icon -- dist
+      - name: Portable zip
+        shell: pwsh
+        run: |
+          Compress-Archive -Path dist/clash-verge-cust.exe, dist/verge-mihomo.exe, dist/resources -DestinationPath "dist/Clash.Verge_${{ github.ref_name }}_${{ matrix.arch }}.zip" -Force
+      - name: NSIS installer
+        shell: pwsh
+        run: |
+          choco install nsis -y
+          & "C:\Program Files (x86)\NSIS\makensis.exe" /DVERSION=${{ github.ref_name }} /DARCH=${{ matrix.arch }} /DDIST=dist scripts/installer.nsh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-${{ matrix.arch }}
+          path: |
+            dist/Clash.Verge_*-setup.exe
+            dist/Clash.Verge_*.zip
+
+  macos:
+    name: macos ${{ matrix.arch }}
+    runs-on: ${{ matrix.runs }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: aarch64
+            runs: macos-14
+            target: aarch64-apple-darwin
+            mihomo: mihomo-darwin-arm64-go122
+          - arch: x64
+            runs: macos-13
+            target: x86_64-apple-darwin
+            mihomo: mihomo-darwin-amd64-v2-go122
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+      - name: Download sidecar & geo
+        run: |
+          ./scripts/fetch-sidecar.sh "${{ matrix.mihomo }}" dist
+      - name: Build
+        run: cargo build --release -p cv-app --target ${{ matrix.target }}
+      - name: Make app bundle
+        run: |
+          APP="Clash Verge Cust.app"
+          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+          cp target/${{ matrix.target }}/release/clash-verge-cust "$APP/Contents/MacOS/"
+          cp dist/verge-mihomo "$APP/Contents/MacOS/"
+          cp -r dist/resources/* "$APP/Contents/Resources/" 2>/dev/null || true
+          cp scripts/Info.plist "$APP/Contents/"
+          codesign --force --deep --sign - "$APP"
+          tar -czf "dist/Clash.Verge_${{ github.ref_name }}_${{ matrix.arch }}.app.tar.gz" "$APP"
+          hdiutil create -volname "Clash Verge Cust" -srcfolder "$APP" -ov -format UDZO "dist/Clash.Verge_${{ github.ref_name }}_${{ matrix.arch }}.dmg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.arch }}
+          path: |
+            dist/*.dmg
+            dist/*.app.tar.gz
+
+  linux:
+    name: linux ${{ matrix.arch }}
+    runs-on: ${{ matrix.runs }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runs: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            debarch: amd64
+            rpmarch: x86_64
+            mihomo: mihomo-linux-amd64-v2
+          - arch: arm64
+            runs: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            debarch: arm64
+            rpmarch: aarch64
+            mihomo: mihomo-linux-arm64
+          - arch: armhf
+            runs: ubuntu-24.04-arm
+            target: armv7-unknown-linux-gnueabihf
+            debarch: armhf
+            rpmarch: armv7hl
+            mihomo: mihomo-linux-armv7
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build deps
+        run: |
+          sudo apt-get update
+          if [ "${{ matrix.arch }}" = "armhf" ]; then
+            sudo dpkg --add-architecture armhf
+            sudo apt-get install -y \
+              gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf pkg-config \
+              libgtk-3-dev:armhf libayatana-appindicator3-dev:armhf librsvg2-dev:armhf \
+              file
+          else
+            sudo apt-get install -y libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev file
+          fi
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+      - name: Download sidecar & geo
+        run: ./scripts/fetch-sidecar.sh "${{ matrix.mihomo }}" dist
+      - name: Build
+        env:
+          CC_armv7_unknown_linux_gnueabihf: arm-linux-gnueabihf-gcc
+          CXX_armv7_unknown_linux_gnueabihf: arm-linux-gnueabihf-g++
+          AR_armv7_unknown_linux_gnueabihf: arm-linux-gnueabihf-ar
+          CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER: arm-linux-gnueabihf-gcc
+          PKG_CONFIG_PATH: /usr/lib/arm-linux-gnueabihf/pkgconfig:/usr/share/pkgconfig
+          PKG_CONFIG_ALLOW_CROSS: "1"
+        run: cargo build --release -p cv-app --target ${{ matrix.target }}
+      - name: Package deb
+        run: |
+          VER="${{ github.ref_name }}"
+          STG=dist/stage
+          mkdir -p "$STG/usr/bin" "$STG/usr/share/clash-verge-cust/resources" \
+                   "$STG/usr/share/applications" "$STG/usr/share/icons/hicolor/256x256/apps" \
+                   dist/pkg/DEBIAN
+          cp target/${{ matrix.target }}/release/clash-verge-cust dist/verge-mihomo "$STG/usr/bin/"
+          cp dist/resources/* "$STG/usr/share/clash-verge-cust/resources/" 2>/dev/null || true
+          cp assets/icon.png "$STG/usr/share/icons/hicolor/256x256/apps/clash-verge-cust.png"
+          cp scripts/clash-verge-cust.desktop "$STG/usr/share/applications/"
+          printf 'Package: clash-verge-cust\nVersion: %s\nArchitecture: %s\nMaintainer: ClashVergeCust\nDepends: libgtk-3-0, libayatana-appindicator3-1\nDescription: Clash GUI in Rust (port of Clash Verge Rev)\n' "${VER#v}" "${{ matrix.debarch }}" > dist/pkg/DEBIAN/control
+          cp -r "$STG/usr" dist/pkg/
+          dpkg-deb --build dist/pkg "dist/Clash.Verge_${VER}_${{ matrix.arch }}.deb"
+      - name: Package rpm
+        if: matrix.arch != 'armhf'
+        run: |
+          cargo install cargo-generate-rpm --locked
+          cargo generate-rpm --target ${{ matrix.target }} -o "dist/Clash.Verge_${{ github.ref_name }}_${{ matrix.rpmarch }}.rpm" \
+            --asset target/${{ matrix.target }}/release/clash-verge-cust=/usr/bin/clash-verge-cust:755:linux \
+            --asset dist/verge-mihomo=/usr/bin/verge-mihomo:755:linux \
+            --asset scripts/clash-verge-cust.desktop=/usr/share/applications/clash-verge-cust.desktop:644:linux \
+            --asset assets/icon.png=/usr/share/icons/hicolor/256x256/apps/clash-verge-cust.png:644:linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.arch }}
+          path: |
+            dist/*.deb
+            dist/*.rpm
+
+  release:
+    name: Upload release assets
+    needs: [windows, macos, linux]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/Clash.Verge_*
+          generate_release_notes: true

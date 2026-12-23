@@ -1,0 +1,28 @@
+[package]
+name = "cv-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml.workspace = true
+tokio.workspace = true
+reqwest.workspace = true
+futures-util.workspace = true
+anyhow.workspace = true
+thiserror.workspace = true
+rand.workspace = true
+chrono.workspace = true
+once_cell.workspace = true
+parking_lot.workspace = true
+tokio-tungstenite = { version = "0.24", default-features = false, features = ["connect", "handshake"] }
+boa_engine = { version = "0.20", features = ["js"] }
+
+[target.'cfg(windows)'.dependencies]
+winreg.workspace = true
+windows-sys.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

@@ -1,0 +1,6 @@
+/target
+*.log
+
+# packaged bundles
+ClashVergeCust.zip
+*.zip
