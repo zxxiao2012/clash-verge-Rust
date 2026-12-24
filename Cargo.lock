@@ -1047,7 +1047,7 @@ checksum = "f27ae1dd37df86211c42e150270f82743308803d90a6f6e6651cd730d5e1732f"
 
 [[package]]
 name = "cv-app"
-version = "2.6.1"
+version = "2.6.2"
 dependencies = [
  "anyhow",
  "auto-launch",
@@ -1077,7 +1077,7 @@ dependencies = [
 
 [[package]]
 name = "cv-core"
-version = "2.6.1"
+version = "2.6.2"
 dependencies = [
  "anyhow",
  "boa_engine",
@@ -1101,7 +1101,7 @@ dependencies = [
 
 [[package]]
 name = "cv-service"
-version = "2.6.1"
+version = "2.6.2"
 dependencies = [
  "anyhow",
  "serde",

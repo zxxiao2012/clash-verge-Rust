@@ -547,7 +547,7 @@ fn show_right(
             ui.add_space(4.0);
             ui.separator();
             ui.label(
-                RichText::new("Clash Verge Cust 2.6.1 · Rust 复刻版")
+                RichText::new("Clash Verge Cust 2.6.2 · Rust 复刻版")
                     .size(11.0)
                     .color(p.text_dim),
             );
