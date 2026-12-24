@@ -31,6 +31,22 @@ pub enum Cmd {
     ReactivateProfile,
     CopyKernelFromInstalled,
     ImportFromInstalled,
+    /// Windows UWP 回环解除（全部 AppX 包）
+    UwpLoopback,
+    /// 本地备份/恢复（zip）
+    BackupLocal { path: PathBuf },
+    RestoreLocal { path: PathBuf },
+    /// WebDAV 备份/恢复/连通测试
+    WebdavTest,
+    WebdavBackup,
+    WebdavRestore,
+    /// 检查 GitHub 新版本
+    CheckUpdate,
+    /// 下载并运行更新（Windows：静默安装后退出；其他平台打开发布页）
+    DoUpdate { url: String },
+    /// 安装/卸载服务模式（Windows，需管理员）
+    InstallService,
+    UninstallService,
     Quit,
 }
 
@@ -51,6 +67,15 @@ pub enum Event {
     SiteTest { name: String, ok: bool, ms: u32, err: Option<String> },
     Toast { error: bool, msg: String },
     AskElevateTun,
+    /// 更新检查结果（latest 为 None 表示已是最新）
+    UpdateInfo {
+        current: String,
+        latest: Option<String>,
+        notes: String,
+        assets: Vec<(String, String)>,
+    },
+    /// 服务模式状态变化（安装/卸载后提示重载）
+    ServiceChanged,
 }
 
 #[derive(Debug, Clone, PartialEq)]

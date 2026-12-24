@@ -16,7 +16,7 @@ mod imp;
 #[path = "other.rs"]
 mod imp;
 
-pub use imp::{clear_sysproxy, get_sysproxy, set_sysproxy};
+pub use imp::{clear_pac, clear_sysproxy, get_sysproxy, set_pac, set_sysproxy};
 
 /// 当前进程是否有管理员/root 权限
 pub fn is_elevated() -> bool {

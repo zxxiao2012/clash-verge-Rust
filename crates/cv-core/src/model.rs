@@ -44,6 +44,27 @@ pub struct Verge {
     pub home_cards: Vec<String>,
     /// 代理页组网格列数
     pub proxy_layout_column: u8,
+    /// PAC 模式（系统代理走 pac.js 自动配置）
+    pub enable_pac: bool,
+    /// 服务模式：内核经 cv-service（SYSTEM）运行，TUN 免应用提权（仅 Windows）
+    #[serde(default)]
+    pub enable_service_mode: bool,
+    /// 轻量模式：隐藏启动并暂停流量/连接轮询
+    pub enable_lite_mode: bool,
+    /// WebDAV 备份
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub webdav_url: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub webdav_username: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub webdav_password: String,
+    /// 全局热键（"Ctrl+Shift+X" 形式，空 = 未启用）
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hotkey_sysproxy: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hotkey_tun: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hotkey_window: Option<String>,
 }
 
 impl Default for Verge {
@@ -82,6 +103,15 @@ impl Default for Verge {
             enable_builtin_enhanced: true,
             home_cards: Vec::new(),
             proxy_layout_column: 2,
+            enable_pac: false,
+            enable_service_mode: false,
+            enable_lite_mode: false,
+            webdav_url: String::new(),
+            webdav_username: String::new(),
+            webdav_password: String::new(),
+            hotkey_sysproxy: None,
+            hotkey_tun: None,
+            hotkey_window: None,
         }
     }
 }
@@ -164,7 +194,13 @@ pub struct ProfileOption {
     pub timeout_seconds: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub danger_accept_invalid_certs: Option<bool>,
-    /// 保留原版 2.x 的 rules/proxies/groups 等扩展字段
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rules: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proxies: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub groups: Option<String>,
+    /// 保留原版 2.x 其余扩展字段
     #[serde(default, flatten, skip_serializing_if = "Option::is_none")]
     pub _rest: Option<serde_yaml::Mapping>,
 }

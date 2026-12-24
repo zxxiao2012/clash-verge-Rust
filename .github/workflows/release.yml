@@ -37,16 +37,17 @@ jobs:
         env:
           MIHOMO: ${{ matrix.mihomo }}
       - name: Build
-        run: cargo build --release -p cv-app --target ${{ matrix.target }}
+        run: cargo build --release -p cv-app -p cv-service --target ${{ matrix.target }}
       - name: Stage dist
         shell: pwsh
         run: |
           Copy-Item target/${{ matrix.target }}/release/clash-verge-cust.exe dist/
+          Copy-Item target/${{ matrix.target }}/release/cv-service.exe dist/
           Copy-Item assets/icon.ico dist/icon.ico
       - name: Portable zip
         shell: pwsh
         run: |
-          Compress-Archive -Path dist/clash-verge-cust.exe, dist/verge-mihomo.exe, dist/resources -DestinationPath "dist/Clash.Verge_${{ github.ref_name }}_${{ matrix.arch }}.zip" -Force
+          Compress-Archive -Path dist/clash-verge-cust.exe, dist/cv-service.exe, dist/verge-mihomo.exe, dist/resources -DestinationPath "dist/Clash.Verge_${{ github.ref_name }}_${{ matrix.arch }}.zip" -Force
       - name: NSIS installer
         shell: pwsh
         run: |

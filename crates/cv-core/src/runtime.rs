@@ -48,6 +48,26 @@ pub fn generate_runtime(verge: &Verge, profiles: &Profiles) -> anyhow::Result<Va
         }
     }
 
+    // 1.5 伴生 rules / proxies / groups 条目（prepend/append 列表，先于 merge 生效）
+    if let Some(item) = profiles.current_item() {
+        if item.is_profile() {
+            let opt = item.option.clone().unwrap_or_default();
+            for (key, uid) in [
+                ("rules", opt.rules.clone()),
+                ("proxies", opt.proxies.clone()),
+                ("groups", opt.groups.clone()),
+            ] {
+                if let Some(cuid) = uid {
+                    if let Some(citem) = profiles.get(&cuid) {
+                        if let Some(p) = citem.file_path() {
+                            apply_list_sections(&mut root, key, &p);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // 2. 全局 Merge.yaml
     if let Some(global_merge) = profiles.get("Merge") {
         if let Some(p) = global_merge.file_path() {
@@ -161,6 +181,39 @@ fn apply_merge_file(root: &mut Mapping, path: &Path) {
             apply_merge(root, &m);
         }
     }
+}
+
+/// 伴生 rules/proxies/groups 条目：文件格式 `prepend: [...]` / `append: [...]`，
+/// 分别插入到 root 对应键（rules → "rules"，proxies → "proxies"，groups → "proxy-groups"）
+fn apply_list_sections(root: &mut Mapping, kind: &str, path: &Path) {
+    if !path.is_file() {
+        return;
+    }
+    let Ok(s) = std::fs::read_to_string(path) else { return };
+    let Ok(Value::Mapping(m)) = serde_yaml::from_str::<Value>(&s) else {
+        crate::log_error!("[enhance] 伴生条目 {} 不是 YAML 映射: {}", kind, path.display());
+        return;
+    };
+    let (target_key, prepend, append) = match kind {
+        "rules" => ("rules", m.get("prepend").cloned(), m.get("append").cloned()),
+        "proxies" => ("proxies", m.get("prepend").cloned(), m.get("append").cloned()),
+        "groups" => ("proxy-groups", m.get("prepend").cloned(), m.get("append").cloned()),
+        _ => return,
+    };
+    let key = Value::String(target_key.into());
+    let mut cur = match root.get(&key) {
+        Some(Value::Sequence(seq)) => seq.clone(),
+        _ => Vec::new(),
+    };
+    if let Some(Value::Sequence(items)) = prepend {
+        let mut merged = items;
+        merged.extend(cur);
+        cur = merged;
+    }
+    if let Some(Value::Sequence(items)) = append {
+        cur.extend(items);
+    }
+    root.insert(key, Value::Sequence(cur));
 }
 
 /// 内置增强：hysteria2 节点 alpn 统一小写（对齐原版 builtin_hy_alpn）

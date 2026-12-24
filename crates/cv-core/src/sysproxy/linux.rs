@@ -56,6 +56,18 @@ pub fn clear_sysproxy() -> Result<()> {
     Ok(())
 }
 
+/// PAC 模式：GNOME 自动代理
+pub fn set_pac(url: &str) -> Result<()> {
+    gsettings(&["set", "org.gnome.system.proxy", "autoconfig-url", &format!("'{url}'")])?;
+    gsettings(&["set", "org.gnome.system.proxy", "mode", "'auto'"])?;
+    Ok(())
+}
+
+pub fn clear_pac() -> Result<()> {
+    gsettings(&["set", "org.gnome.system.proxy", "mode", "'none'"])?;
+    Ok(())
+}
+
 pub fn is_elevated() -> bool {
     unsafe { libc::geteuid() == 0 }
 }

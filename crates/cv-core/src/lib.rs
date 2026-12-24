@@ -9,3 +9,9 @@ pub mod supervisor;
 pub mod sysproxy;
 pub mod singleton;
 pub mod logger;
+pub mod pac;
+pub mod backup;
+#[cfg(target_os = "windows")]
+pub mod uwp;
+#[cfg(target_os = "windows")]
+pub mod service;

@@ -33,6 +33,7 @@ rand.workspace = true
 tray-icon = "0.19"
 auto-launch = "0.5"
 rfd = "0.15"
+global-hotkey = "0.6"
 
 [target.'cfg(windows)'.dependencies]
 runas = "1"

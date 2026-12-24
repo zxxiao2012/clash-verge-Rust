@@ -10,6 +10,7 @@ enum Act {
     CreateLocal,
     CreateMerge(Option<String>),
     CreateScript(Option<String>),
+    CreateItem { kind: String, for_uid: Option<String> },
     SelectProfile(String),
     UpdateProfile(String),
     DeleteProfile(String),
@@ -248,6 +249,18 @@ pub fn show(ui: &mut egui::Ui, app: &mut App) {
                             acts.push(Act::CreateScript(Some(uid.clone())));
                             ui.close_menu();
                         }
+                        if ui.button("新建伴生规则").clicked() {
+                            acts.push(Act::CreateItem { kind: "rules".into(), for_uid: Some(uid.clone()) });
+                            ui.close_menu();
+                        }
+                        if ui.button("新建伴生节点").clicked() {
+                            acts.push(Act::CreateItem { kind: "proxies".into(), for_uid: Some(uid.clone()) });
+                            ui.close_menu();
+                        }
+                        if ui.button("新建伴生代理组").clicked() {
+                            acts.push(Act::CreateItem { kind: "groups".into(), for_uid: Some(uid.clone()) });
+                            ui.close_menu();
+                        }
                     }
                     ui.separator();
                     if ui.button("打开文件位置").clicked() {
@@ -389,6 +402,15 @@ pub fn show(ui: &mut egui::Ui, app: &mut App) {
                     name: "脚本".into(),
                     for_uid,
                 });
+            }
+            Act::CreateItem { kind, for_uid } => {
+                let name = match kind.as_str() {
+                    "rules" => "伴生规则",
+                    "proxies" => "伴生节点",
+                    "groups" => "伴生代理组",
+                    _ => "扩展条目",
+                };
+                app.send(Cmd::CreateItem { kind, name: name.into(), for_uid });
             }
             Act::SelectProfile(uid) => app.send(Cmd::SelectProfile(uid)),
             Act::UpdateProfile(uid) => app.send(Cmd::UpdateProfile(uid)),

@@ -113,6 +113,16 @@ pub struct State {
     pub search_settings: String,
     pub runtime_text: String,
     pub view_runtime: bool,
+    // 更新检查
+    pub update_info: Option<UpdateInfo>,
+}
+
+/// GitHub 更新信息
+pub struct UpdateInfo {
+    pub current: String,
+    pub latest: String,
+    pub notes: String,
+    pub assets: Vec<(String, String)>,
 }
 
 impl Default for State {
@@ -172,6 +182,7 @@ impl Default for State {
             search_settings: String::new(),
             runtime_text: String::new(),
             view_runtime: false,
+            update_info: None,
         }
     }
 }
@@ -308,6 +319,17 @@ impl State {
             Event::AskElevateTun => {
                 self.elevate_pending = true;
                 self.toast(false, "TUN 模式需要管理员权限，请在主页点击\"重启为管理员\"");
+            }
+            Event::UpdateInfo { current, latest, notes, assets } => match latest {
+                Some(latest) => {
+                    self.update_info = Some(UpdateInfo { current, latest, notes, assets });
+                }
+                None => {
+                    self.toast(false, format!("已是最新版本（{current}）"));
+                }
+            },
+            Event::ServiceChanged => {
+                self.toast(false, "服务模式状态已变化，重启内核后生效");
             }
         }
     }

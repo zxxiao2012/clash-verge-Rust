@@ -65,6 +65,8 @@ struct Worker {
     log_level: Arc<RwLock<String>>,
     /// 系统代理是否由本进程设置（只有所有者才允许清除，避免误清原版等其他代理软件）
     sysproxy_owned: bool,
+    /// 当前内核是否经服务模式（cv-service）运行
+    core_via_service: bool,
 }
 
 impl Worker {
@@ -96,6 +98,7 @@ impl Worker {
             core_log_tx,
             log_level: Arc::new(RwLock::new("info".into())),
             sysproxy_owned: false,
+            core_via_service: false,
         }
     }
 
@@ -149,22 +152,42 @@ impl Worker {
         let api = self.api.clone();
         let shared = self.shared.clone();
         let evt = self.evt.clone();
+        // 轻量模式：仅保留代理轮询与日志，停掉流量/连接/规则流
         self.tasks.push(tasks::spawn_proxies_poll(api.clone(), shared, evt.clone()));
-        self.tasks.push(tasks::spawn_traffic_ws(api.clone(), evt.clone()));
-        self.tasks.push(tasks::spawn_connections_ws(api.clone(), evt.clone()));
-        self.tasks.push(tasks::spawn_rules_poll(api.clone(), evt.clone()));
+        if !self.verge.enable_lite_mode {
+            self.tasks.push(tasks::spawn_traffic_ws(api.clone(), evt.clone()));
+            self.tasks.push(tasks::spawn_connections_ws(api.clone(), evt.clone()));
+            self.tasks.push(tasks::spawn_rules_poll(api.clone(), evt.clone()));
+        }
         self.tasks.push(tasks::spawn_logs_stream(api, evt, self.log_level.clone()));
     }
 
     // ---------- 内核生命周期 ----------
 
     async fn start_core(&mut self) {
-        if self.sup.running() {
+        if self.sup.running() || self.core_via_service {
             return;
         }
         let _ = self.evt.send(Event::CoreStatus(CoreStatus::Starting));
         self.core_want_run = true;
         self.restart_attempts = 0;
+
+        // 服务模式（Windows）：内核经 cv-service 以 SYSTEM 运行，TUN 免应用提权
+        #[cfg(windows)]
+        if self.verge.enable_service_mode {
+            match self.start_core_via_service() {
+                Some(pid) => {
+                    self.core_via_service = true;
+                    let _ = self.evt.send(Event::CoreStatus(CoreStatus::Running(pid)));
+                    self.post_start().await;
+                    return;
+                }
+                None => {
+                    self.toast(true, "服务模式不可用，回退到本地运行内核");
+                }
+            }
+        }
+
         match self
             .sup
             .start(&dirs::app_dir(), &dirs::runtime_yaml(), self.core_log_tx.clone())
@@ -179,6 +202,40 @@ impl Worker {
                 let _ = self.evt.send(Event::CoreStatus(CoreStatus::Failed(e.to_string())));
             }
         }
+    }
+
+    #[cfg(windows)]
+    fn start_core_via_service(&self) -> Option<u32> {
+        let client = cv_core::service::ServiceClient::connect().ok()?;
+        if !client.alive() {
+            return None;
+        }
+        let core = dirs::locate_core(self.verge.core_path.as_deref())?;
+        let pid = client
+            .start_core(
+                &core.to_string_lossy(),
+                &dirs::app_dir().to_string_lossy(),
+                &dirs::runtime_yaml().to_string_lossy(),
+            )
+            .ok()?;
+        Some(pid)
+    }
+
+    /// 服务是否已安装且存活
+    #[cfg(windows)]
+    fn service_alive(&self) -> bool {
+        cv_core::service::ServiceClient::connect()
+            .map(|c| c.alive())
+            .unwrap_or(false)
+    }
+
+    /// 内核是否在运行（本地或经服务）
+    fn core_running(&mut self) -> bool {
+        #[cfg(windows)]
+        if self.core_via_service {
+            return true;
+        }
+        self.sup.running()
     }
 
     async fn post_start(&mut self) {
@@ -208,8 +265,17 @@ impl Worker {
     }
 
     async fn apply_sysproxy_state(&mut self) {
-        if self.verge.enable_system_proxy {
-            if self.sup.running() {
+        if self.verge.enable_pac && self.core_running() {
+            // PAC 模式优先于手动系统代理
+            let res = cv_core::pac::write_pac_file(&self.verge).and_then(|url| {
+                sysproxy::set_pac(&url).map_err(|e| anyhow::anyhow!("{e}"))
+            });
+            match res {
+                Ok(()) => self.sysproxy_owned = true,
+                Err(e) => self.toast(true, format!("设置 PAC 失败: {e}")),
+            }
+        } else if self.verge.enable_system_proxy {
+            if self.core_running() {
                 let bypass = self.verge.effective_bypass();
                 if let Err(e) = sysproxy::set_sysproxy(self.verge.verge_mixed_port, &bypass) {
                     self.toast(true, format!("设置系统代理失败: {e}"));
@@ -228,6 +294,15 @@ impl Worker {
 
     async fn stop_core(&mut self) {
         self.core_want_run = false;
+        #[cfg(windows)]
+        if self.core_via_service {
+            if let Ok(client) = cv_core::service::ServiceClient::connect() {
+                let _ = client.stop_core();
+            }
+            self.core_via_service = false;
+            let _ = self.evt.send(Event::CoreStatus(CoreStatus::Stopped));
+            return;
+        }
         let _ = self.sup.stop().await;
         let _ = self.evt.send(Event::CoreStatus(CoreStatus::Stopped));
     }
@@ -280,11 +355,14 @@ impl Worker {
         let old = self.verge.clone();
         self.verge = new;
 
-        // TUN 需要管理员
+        // TUN 需要管理员（服务模式下内核以 SYSTEM 运行，无需提权）
         #[cfg(windows)]
         if self.verge.enable_tun_mode && !sysproxy::is_admin() {
-            self.verge.enable_tun_mode = false;
-            let _ = self.evt.send(Event::AskElevateTun);
+            let service_covers = self.verge.enable_service_mode && self.service_alive();
+            if !service_covers {
+                self.verge.enable_tun_mode = false;
+                let _ = self.evt.send(Event::AskElevateTun);
+            }
         }
 
         // 开机自启
@@ -294,17 +372,24 @@ impl Worker {
             }
         }
 
-        // 系统代理
+        // 系统代理 / PAC
         let bypass_changed = old.use_default_bypass != self.verge.use_default_bypass
             || old.system_proxy_bypass != self.verge.system_proxy_bypass;
-        if old.enable_system_proxy != self.verge.enable_system_proxy || bypass_changed {
-            self.apply_sysproxy_state().await;
-        } else if self.verge.enable_system_proxy && old.verge_mixed_port != self.verge.verge_mixed_port {
+        if old.enable_pac != self.verge.enable_pac
+            || old.enable_system_proxy != self.verge.enable_system_proxy
+            || bypass_changed
+            || self.verge.enable_system_proxy && old.verge_mixed_port != self.verge.verge_mixed_port
+        {
             self.apply_sysproxy_state().await;
         }
 
         // 日志级别
         *self.log_level.write() = self.verge.log_level.clone();
+
+        // 轻量模式切换 → 重建轮询流
+        if old.enable_lite_mode != self.verge.enable_lite_mode {
+            self.rebuild_streams();
+        }
 
         // 控制器/密钥变化 → 重建 API 客户端与流
         let ec_changed = old.external_controller_secret != self.verge.external_controller_secret
@@ -313,8 +398,12 @@ impl Worker {
             self.rebuild_streams();
         }
 
-        // 内核路径变化
+        // 内核路径变化 / 服务模式切换 → 内核重启（重启路由会自动走服务或本地）
         let mut core_changed = false;
+        #[cfg(windows)]
+        if old.enable_service_mode != self.verge.enable_service_mode {
+            core_changed = true;
+        }
         if let Some(core) = dirs::locate_core(self.verge.core_path.as_deref()) {
             if self.sup.core_path() != Some(core.as_path()) {
                 self.sup.set_core_path(core);
@@ -433,8 +522,248 @@ impl Worker {
             Cmd::ImportFromInstalled => {
                 self.import_from_installed().await;
             }
+            Cmd::UwpLoopback => {
+                #[cfg(windows)]
+                {
+                    let evt = self.evt.clone();
+                    tokio::task::spawn_blocking(move || match cv_core::uwp::exempt_all_uwp() {
+                        Ok((ok, total)) => evt.send(Event::Toast {
+                            error: false,
+                            msg: format!("UWP 回环解除完成：{ok}/{total} 个应用"),
+                        }),
+                        Err(e) => evt.send(Event::Toast { error: true, msg: format!("UWP 回环解除失败: {e}") }),
+                    });
+                }
+                #[cfg(not(windows))]
+                self.toast(false, "UWP 回环解除仅支持 Windows");
+            }
+            Cmd::BackupLocal { path } => {
+                match cv_core::backup::backup_to(&path) {
+                    Ok(()) => self.toast(false, format!("已备份到 {}", path.display())),
+                    Err(e) => self.toast(true, format!("备份失败: {e}")),
+                }
+            }
+            Cmd::RestoreLocal { path } => {
+                self.restore_backup(&path).await;
+            }
+            Cmd::WebdavTest => {
+                self.webdav_probe().await;
+            }
+            Cmd::WebdavBackup => {
+                self.webdav_transfer(false).await;
+            }
+            Cmd::WebdavRestore => {
+                self.webdav_transfer(true).await;
+            }
+            Cmd::CheckUpdate => {
+                self.check_update().await;
+            }
+            Cmd::DoUpdate { url } => {
+                self.download_update(url).await;
+            }
+            Cmd::InstallService => {
+                self.install_service(false);
+            }
+            Cmd::UninstallService => {
+                self.install_service(true);
+            }
         }
         false
+    }
+
+    // ---------- 应用更新（GitHub Releases） ----------
+
+    async fn check_update(&mut self) {
+        let evt = self.evt.clone();
+        tokio::spawn(async move {
+            let current = format!("v{}", env!("CARGO_PKG_VERSION"));
+            let (latest, notes, assets) = match fetch_latest_release().await {
+                Ok(v) => v,
+                Err(e) => {
+                    let _ = evt.send(Event::Toast { error: true, msg: format!("检查更新失败: {e}") });
+                    return;
+                }
+            };
+            let newer = latest
+                .as_ref()
+                .map(|l| version_gt(l.trim_start_matches('v'), current.trim_start_matches('v')))
+                .unwrap_or(false);
+            let _ = evt.send(Event::UpdateInfo {
+                current,
+                latest: if newer { latest } else { None },
+                notes,
+                assets,
+            });
+        });
+    }
+
+    async fn download_update(&mut self, url: String) {
+        let evt = self.evt.clone();
+        self.toast(false, "开始下载更新…");
+        tokio::spawn(async move {
+            let res = download_and_install(&url).await;
+            match res {
+                Ok(installed) => {
+                    if installed {
+                        let _ = evt.send(Event::Toast { error: false, msg: "更新已启动，应用即将退出".into() });
+                    } else {
+                        let _ = cv_core::util::open_url(&url);
+                        let _ = evt.send(Event::Toast { error: false, msg: "已打开发布页面，请手动下载安装".into() });
+                    }
+                }
+                Err(e) => {
+                    let _ = evt.send(Event::Toast { error: true, msg: format!("下载更新失败: {e}") });
+                }
+            }
+        });
+    }
+
+    // ---------- 服务模式（Windows） ----------
+
+    fn install_service(&mut self, uninstall: bool) {
+        #[cfg(windows)]
+        {
+            let Some(svc_exe) = cv_core::service::locate_service_exe() else {
+                self.toast(true, "未找到 cv-service.exe（需与应用同目录）");
+                return;
+            };
+            let evt = self.evt.clone();
+            let arg = if uninstall { "--uninstall" } else { "--install" };
+            std::thread::spawn(move || {
+                let ok = crate::elevate::run_elevated(&svc_exe.to_string_lossy(), &[arg]);
+                if !ok {
+                    let _ = evt.send(Event::Toast { error: true, msg: "未能以管理员运行服务安装程序".into() });
+                    return;
+                }
+                std::thread::sleep(std::time::Duration::from_secs(3));
+                let _ = evt.send(Event::ServiceChanged);
+            });
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = uninstall;
+            self.toast(true, "服务模式仅支持 Windows");
+        }
+    }
+
+    /// 从备份恢复：覆盖文件 → 重载配置 → 重建流 → 强制重启内核
+    async fn restore_backup(&mut self, path: &std::path::Path) {
+        if let Err(e) = cv_core::backup::restore_from(path) {
+            self.toast(true, format!("恢复备份失败: {e}"));
+            return;
+        }
+        self.verge = cv_core::model::Verge::load();
+        self.profiles = cv_core::model::Profiles::load();
+        self.push_verge();
+        self.push_profiles();
+        self.apply_sysproxy_state().await;
+        self.rebuild_streams();
+        self.sync_runtime(true).await;
+        self.toast(false, "备份已恢复");
+    }
+
+    fn webdav_ctx(&self) -> anyhow::Result<(reqwest::Client, String, Option<(String, String)>)> {
+        let url = self.verge.webdav_url.trim_end_matches('/').to_string();
+        if url.is_empty() {
+            anyhow::bail!("未配置 WebDAV 地址");
+        }
+        let auth = if self.verge.webdav_username.is_empty() {
+            None
+        } else {
+            Some((self.verge.webdav_username.clone(), self.verge.webdav_password.clone()))
+        };
+        let client = reqwest::Client::builder()
+            .no_proxy()
+            .timeout(Duration::from_secs(60))
+            .build()?;
+        Ok((client, url, auth))
+    }
+
+    fn webdav_auth(req: reqwest::RequestBuilder, auth: &Option<(String, String)>) -> reqwest::RequestBuilder {
+        match auth {
+            Some((u, p)) => req.basic_auth(u, Some(p)),
+            None => req,
+        }
+    }
+
+    async fn webdav_probe(&mut self) {
+        let ctx = match self.webdav_ctx() {
+            Ok(c) => c,
+            Err(e) => return self.toast(true, format!("WebDAV 测试失败: {e}")),
+        };
+        let (client, base, auth) = &ctx;
+        let probe = format!("{base}/clash-verge-cust-probe.txt");
+        let out: anyhow::Result<String> = async {
+            let resp = Self::webdav_auth(client.put(&probe), auth).body("probe").send().await?;
+            let status = resp.status();
+            if status.is_success() || status.as_u16() == 201 || status.as_u16() == 204 {
+                let _ = Self::webdav_auth(client.delete(&probe), auth).send().await;
+                Ok("WebDAV 连接正常".to_string())
+            } else {
+                Ok(format!("WebDAV 响应异常: HTTP {status}"))
+            }
+        }
+        .await;
+        match out {
+            Ok(msg) => self.toast(false, msg),
+            Err(e) => self.toast(true, format!("WebDAV 测试失败: {e}")),
+        }
+    }
+
+    /// WebDAV 上传/下载备份（zip）
+    async fn webdav_transfer(&mut self, restore: bool) {
+        let ctx = match self.webdav_ctx() {
+            Ok(c) => c,
+            Err(e) => return self.toast(true, format!("WebDAV 备份失败: {e}")),
+        };
+        let (client, base, auth) = &ctx;
+        let tmp = cv_core::dirs::app_dir().join("clash-verge-cust-backup.zip");
+        let remote = format!("{base}/clash-verge-cust-backup.zip");
+        let out: anyhow::Result<()> = if restore {
+            async {
+                let resp = Self::webdav_auth(client.get(&remote), auth).send().await?;
+                let status = resp.status();
+                if !status.is_success() {
+                    anyhow::bail!("下载失败: HTTP {status}");
+                }
+                let bytes = resp.bytes().await?;
+                std::fs::write(&tmp, &bytes)?;
+                cv_core::backup::restore_from(&tmp)?;
+                let _ = std::fs::remove_file(&tmp);
+                Ok(())
+            }
+            .await
+        } else {
+            async {
+                cv_core::backup::backup_to(&tmp)?;
+                let data = std::fs::read(&tmp)?;
+                let resp = Self::webdav_auth(client.put(&remote), auth).body(data).send().await?;
+                let _ = std::fs::remove_file(&tmp);
+                let status = resp.status();
+                if !(status.is_success() || status.as_u16() == 201 || status.as_u16() == 204) {
+                    anyhow::bail!("上传失败: HTTP {status}");
+                }
+                Ok(())
+            }
+            .await
+        };
+        match out {
+            Ok(()) => {
+                if restore {
+                    self.verge = cv_core::model::Verge::load();
+                    self.profiles = cv_core::model::Profiles::load();
+                    self.push_verge();
+                    self.push_profiles();
+                    self.apply_sysproxy_state().await;
+                    self.rebuild_streams();
+                    self.sync_runtime(true).await;
+                    self.toast(false, "已从 WebDAV 恢复备份");
+                } else {
+                    self.toast(false, "备份已上传到 WebDAV");
+                }
+            }
+            Err(e) => self.toast(true, format!("WebDAV 备份失败: {e}")),
+        }
     }
 
     async fn select_proxy(&mut self, group: String, name: String) {
@@ -757,23 +1086,38 @@ impl Worker {
     }
 
     fn create_item(&mut self, kind: String, name: String, for_uid: Option<String>) {
-        let is_script = kind == "script";
-        let uid = match (&for_uid, is_script) {
-            (None, false) => "Merge".to_string(),
-            (None, true) => "Script".to_string(),
+        // 全局 merge/script 用固定 uid；伴生条目与 rules/proxies/groups 用随机 uid
+        let global_uid = match kind.as_str() {
+            "merge" => Some("Merge".to_string()),
+            "script" => Some("Script".to_string()),
+            _ => None,
+        };
+        let uid = match (&for_uid, global_uid) {
+            (None, Some(g)) => g,
             _ => util::gen_uid(),
         };
+        let label = match kind.as_str() {
+            "script" => "脚本",
+            "merge" => "扩展配置",
+            "rules" => "伴生规则",
+            "proxies" => "伴生节点",
+            "groups" => "伴生代理组",
+            _ => return,
+        };
         if self.profiles.get(&uid).is_some() {
-            self.toast(false, if is_script { "全局脚本已存在" } else { "全局扩展配置已存在" });
+            self.toast(false, format!("{label}已存在"));
             return;
         }
-        let ext = if is_script { "js" } else { "yaml" };
+        let ext = if kind == "script" { "js" } else { "yaml" };
         let file = format!("{uid}.{ext}");
         let path = dirs::profiles_dir().join(&file);
-        let tpl = if is_script {
-            cv_core::script::ITEM_SCRIPT.to_string()
-        } else {
-            "# 扩展配置（Merge）\n# 支持 override: 覆盖任意字段；prepend-rules / append-rules：\n#   前插/追加规则；prepend-proxies / append-proxies；\n#   prepend-proxy-groups / append-proxy-groups\n\noverride:\n  # mixed-port: 7897\n".to_string()
+        let tpl = match kind.as_str() {
+            "script" => cv_core::script::ITEM_SCRIPT.to_string(),
+            "merge" => "# 扩展配置（Merge）\n# 支持 override: 覆盖任意字段；prepend-rules / append-rules：\n#   前插/追加规则；prepend-proxies / append-proxies；\n#   prepend-proxy-groups / append-proxy-groups\n\noverride:\n  # mixed-port: 7897\n".to_string(),
+            "rules" => "# 伴生规则：prepend 前插 / append 追加（作用于当前订阅的 rules 列表）\nprepend:\n  - DOMAIN-SUFFIX,example.com,DIRECT\nappend: []\n".to_string(),
+            "proxies" => "# 伴生节点：prepend 前插 / append 追加（作用于当前订阅的 proxies 列表）\nprepend: []\nappend: []\n".to_string(),
+            "groups" => "# 伴生代理组：prepend 前插 / append 追加（作用于当前订阅的 proxy-groups 列表）\nprepend: []\nappend: []\n".to_string(),
+            _ => return,
         };
         if let Err(e) = std::fs::write(&path, tpl) {
             self.toast(true, format!("创建文件失败: {e}"));
@@ -781,7 +1125,7 @@ impl Worker {
         }
         let item = ProfileItem {
             uid: uid.clone(),
-            typ: kind,
+            typ: kind.clone(),
             name: if name.is_empty() { None } else { Some(name) },
             file: Some(file),
             updated: Some(util::now_ts()),
@@ -790,17 +1134,20 @@ impl Worker {
         if let Some(f) = &for_uid {
             if let Some(it) = self.profiles.get_mut(f) {
                 let opt = it.option.get_or_insert_with(Default::default);
-                if is_script {
-                    opt.script = Some(uid.clone());
-                } else {
-                    opt.merge = Some(uid.clone());
+                match kind.as_str() {
+                    "script" => opt.script = Some(uid.clone()),
+                    "merge" => opt.merge = Some(uid.clone()),
+                    "rules" => opt.rules = Some(uid.clone()),
+                    "proxies" => opt.proxies = Some(uid.clone()),
+                    "groups" => opt.groups = Some(uid.clone()),
+                    _ => {}
                 }
             }
         }
         self.profiles.push(item);
         let _ = self.profiles.save();
         self.push_profiles();
-        self.toast(false, if is_script { "脚本已创建" } else { "扩展配置已创建" });
+        self.toast(false, format!("{label}已创建"));
     }
 
     fn reorder_profile(&mut self, uid: &str, up: bool) {
@@ -947,7 +1294,7 @@ impl Worker {
 
     async fn on_tick(&mut self) {
         // 内核健康检查 + 意外退出自动重启
-        if self.core_want_run && !self.sup.running() {
+        if self.core_want_run && !self.core_running() {
             if self.restart_attempts < 5 {
                 self.restart_attempts += 1;
                 cv_core::log_error!("内核意外退出，第 {} 次自动重启", self.restart_attempts);
@@ -987,7 +1334,7 @@ impl Worker {
         }
         // 系统代理守护
         #[cfg(windows)]
-        if self.verge.enable_system_proxy && self.verge.enable_proxy_guard && self.sup.running() {
+        if self.verge.enable_system_proxy && self.verge.enable_proxy_guard && self.core_running() {
             let expected_server = format!("127.0.0.1:{}", self.verge.verge_mixed_port);
             let expected_bypass = self.verge.effective_bypass();
             let ok = match sysproxy::get_sysproxy() {
@@ -1007,8 +1354,8 @@ impl Worker {
             let _ = sysproxy::clear_sysproxy();
             self.sysproxy_owned = false;
         }
-        if self.sup.running() {
-            let _ = self.sup.stop().await;
+        if self.sup.running() || self.core_via_service {
+            self.stop_core().await;
         }
         for t in self.tasks.drain(..) {
             t.abort();
@@ -1156,4 +1503,65 @@ fn import_installed(mut verge: Verge) -> anyhow::Result<(Verge, Profiles, String
 
     let summary = format!("从已安装 Clash Verge 导入 {count} 个订阅配置");
     Ok((verge, out, summary))
+}
+
+// ---------- 应用更新辅助（GitHub Releases） ----------
+
+const UPDATE_REPO: &str = "https://api.github.com/repos/zxxiao2012/clash-verge-cust/releases/latest";
+
+fn version_gt(a: &str, b: &str) -> bool {
+    let pa: Vec<u64> = a.split('.').map(|s| s.trim().parse().unwrap_or(0)).collect();
+    let pb: Vec<u64> = b.split('.').map(|s| s.trim().parse().unwrap_or(0)).collect();
+    for i in 0..pa.len().max(pb.len()) {
+        let x = pa.get(i).copied().unwrap_or(0);
+        let y = pb.get(i).copied().unwrap_or(0);
+        if x != y {
+            return x > y;
+        }
+    }
+    false
+}
+
+async fn fetch_latest_release() -> anyhow::Result<(Option<String>, String, Vec<(String, String)>)> {
+    let client = reqwest::Client::builder()
+        .user_agent("clash-verge-cust")
+        .no_proxy()
+        .timeout(Duration::from_secs(15))
+        .build()?;
+    let resp: serde_json::Value = client.get(UPDATE_REPO).send().await?.error_for_status()?.json().await?;
+    let tag = resp["tag_name"].as_str().map(str::to_string);
+    let notes = resp["body"].as_str().unwrap_or_default().chars().take(2000).collect::<String>();
+    let mut assets = Vec::new();
+    if let Some(arr) = resp["assets"].as_array() {
+        for a in arr {
+            if let (Some(n), Some(u)) = (a["name"].as_str(), a["browser_download_url"].as_str()) {
+                assets.push((n.to_string(), u.to_string()));
+            }
+        }
+    }
+    Ok((tag, notes, assets))
+}
+
+/// 下载更新并安装；返回 true = 已自动安装（应用应退出）
+async fn download_and_install(url: &str) -> anyhow::Result<bool> {
+    #[cfg(windows)]
+    if url.ends_with(".exe") {
+        let client = reqwest::Client::builder()
+            .user_agent("clash-verge-cust")
+            .timeout(Duration::from_secs(600))
+            .build()?;
+        let bytes = client.get(url).send().await?.error_for_status()?.bytes().await?;
+        let path = std::env::temp_dir().join("clash-verge-cust-setup.exe");
+        std::fs::write(&path, &bytes)?;
+        use std::os::windows::process::CommandExt;
+        std::process::Command::new(&path)
+            .arg("/S")
+            .creation_flags(0x0800_0000)
+            .spawn()?;
+        // 给安装器留出接管时间
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        return Ok(true);
+    }
+    let _ = cv_core::util::open_url(url);
+    Ok(false)
 }

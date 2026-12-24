@@ -100,6 +100,12 @@ fn show_left(
                     apply_verge(app, |s| s.enable_system_proxy = !sp);
                 }
             });
+            let pac = v.enable_pac;
+            row(ui, p, "PAC 模式", "系统代理改用 pac.js 自动配置（优先于系统代理开关）", |ui| {
+                if switch(ui, pac, p).clicked() {
+                    apply_verge(app, |s| s.enable_pac = !pac);
+                }
+            });
             let use_def = v.use_default_bypass;
             let bypass = v.system_proxy_bypass.clone();
             row(ui, p, "代理绕过", "不走系统代理的地址列表", |ui| {
@@ -151,6 +157,18 @@ fn show_left(
             row(ui, p, "关闭到托盘", "关闭窗口时最小化到托盘", |ui| {
                 if switch(ui, ct, p).clicked() {
                     apply_verge(app, |s| s.close_to_tray = !ct);
+                }
+            });
+            let lite = v.enable_lite_mode;
+            row(ui, p, "轻量模式", "启动隐藏窗口并暂停流量/连接/规则轮询", |ui| {
+                if switch(ui, lite, p).clicked() {
+                    apply_verge(app, |s| s.enable_lite_mode = !lite);
+                }
+            });
+            #[cfg(target_os = "windows")]
+            row(ui, p, "UWP 回环解除", "允许 UWP 应用访问本机代理端口（需管理员）", |ui| {
+                if ui.button("解除").clicked() {
+                    app.send(Cmd::UwpLoopback);
                 }
             });
         });
@@ -336,6 +354,128 @@ fn show_right(
         ui.add_space(6.0);
     }
 
+    // --- 备份与同步 ---
+    if visible("备份 恢复 webdav 云端 导出 导入") {
+        card(ui, p, |ui| {
+            card_header(ui, "☁", "备份与同步", p.secondary, |_| {});
+            ui.add_space(6.0);
+            row(ui, p, "本地备份", "导出全部配置与订阅为 zip", |ui| {
+                if ui.button("导出").clicked() {
+                    if let Some(path) = rfd::FileDialog::new()
+                        .set_file_name("clash-verge-cust-backup.zip")
+                        .save_file()
+                    {
+                        app.send(Cmd::BackupLocal { path });
+                    }
+                }
+            });
+            row(ui, p, "本地恢复", "从 zip 备份恢复（覆盖当前配置）", |ui| {
+                if ui.button("导入").clicked() {
+                    if let Some(path) = rfd::FileDialog::new()
+                        .add_filter("zip 备份", &["zip"])
+                        .pick_file()
+                    {
+                        app.send(Cmd::RestoreLocal { path });
+                    }
+                }
+            });
+            let url = v.webdav_url.clone();
+            row(ui, p, "WebDAV 地址", "如 https://dav.example.com/backup", |ui| {
+                let mut u = url.clone();
+                let resp = ui.add(egui::TextEdit::singleline(&mut u).desired_width(190.0));
+                if resp.lost_focus() && u != url {
+                    apply_verge(app, move |s| s.webdav_url = u);
+                }
+            });
+            let wu = v.webdav_username.clone();
+            row(ui, p, "WebDAV 账号", "Basic 认证用户名（可留空）", |ui| {
+                let mut u = wu.clone();
+                let resp = ui.add(egui::TextEdit::singleline(&mut u).desired_width(190.0));
+                if resp.lost_focus() && u != wu {
+                    apply_verge(app, move |s| s.webdav_username = u);
+                }
+            });
+            let wp = v.webdav_password.clone();
+            row(ui, p, "WebDAV 密码", "Basic 认证密码", |ui| {
+                let mut u = wp.clone();
+                let resp = ui.add(
+                    egui::TextEdit::singleline(&mut u).desired_width(190.0).password(true),
+                );
+                if resp.lost_focus() && u != wp {
+                    apply_verge(app, move |s| s.webdav_password = u);
+                }
+            });
+            row(ui, p, "云端操作", "备份文件名 clash-verge-cust-backup.zip", |ui| {
+                if ui.button("测试连接").clicked() {
+                    app.send(Cmd::WebdavTest);
+                }
+                if ui.button("备份到云端").clicked() {
+                    app.send(Cmd::WebdavBackup);
+                }
+                if ui.button("从云端恢复").clicked() {
+                    app.send(Cmd::WebdavRestore);
+                }
+            });
+        });
+        ui.add_space(6.0);
+    }
+
+    // --- 全局热键 ---
+    if visible("热键 快捷键 系统代理 tun 窗口 显示") {
+        card(ui, p, |ui| {
+            card_header(ui, "⌨", "全局热键", p.primary, |_| {});
+            ui.add_space(6.0);
+            let mut save: Option<(u8, String)> = None; // (槽位, 文本)
+            let mut clear: Option<u8> = None;
+            let hotkey_row = |ui: &mut egui::Ui, p: &Palette, label: &str, hint: &str, val: &Option<String>, slot: u8, save: &mut Option<(u8, String)>, clear: &mut Option<u8>| {
+                row(ui, p, label, hint, |ui| {
+                    let mut buf = val.clone().unwrap_or_default();
+                    let resp = ui.add(
+                        egui::TextEdit::singleline(&mut buf)
+                            .desired_width(130.0)
+                            .hint_text("如 Ctrl+Shift+V"),
+                    );
+                    if resp.lost_focus() {
+                        let t = buf.trim().to_string();
+                        if t.is_empty() {
+                            *clear = Some(slot);
+                        } else {
+                            *save = Some((slot, t));
+                        }
+                    }
+                });
+            };
+            hotkey_row(ui, p, "系统代理热键", "切换系统代理（格式 Ctrl+Shift+V）", &v.hotkey_sysproxy, 0, &mut save, &mut clear);
+            hotkey_row(ui, p, "TUN 热键", "切换 TUN 模式", &v.hotkey_tun, 1, &mut save, &mut clear);
+            hotkey_row(ui, p, "显示窗口热键", "显示/聚焦主窗口", &v.hotkey_window, 2, &mut save, &mut clear);
+            if let Some((slot, text)) = save {
+                if text.parse::<global_hotkey::hotkey::HotKey>().is_ok() {
+                    apply_verge(app, move |s| {
+                        let f = match slot {
+                            0 => &mut s.hotkey_sysproxy,
+                            1 => &mut s.hotkey_tun,
+                            _ => &mut s.hotkey_window,
+                        };
+                        *f = Some(text);
+                    });
+                } else {
+                    app.state.toast(true, format!("热键 {text} 格式无效，示例: Ctrl+Shift+V"));
+                }
+            }
+            if let Some(slot) = clear {
+                apply_verge(app, move |s| {
+                    let f = match slot {
+                        0 => &mut s.hotkey_sysproxy,
+                        1 => &mut s.hotkey_tun,
+                        _ => &mut s.hotkey_window,
+                    };
+                    *f = None;
+                });
+            }
+        });
+        ui.add_space(6.0);
+    }
+
     // --- Verge 高级 ---
     if visible("verge 高级 内核 复制 目录 重启 版本 关于") {
         card(ui, p, |ui| {
@@ -368,6 +508,28 @@ fn show_right(
                     let _ = cv_core::util::open_in_explorer(&cv_core::dirs::logs_dir());
                 }
             });
+            row(ui, p, "检查更新", "从 GitHub Releases 检查新版本", |ui| {
+                if ui.button("检查").clicked() {
+                    app.send(Cmd::CheckUpdate);
+                }
+            });
+            #[cfg(windows)]
+            {
+                row(ui, p, "服务模式", "内核经系统服务以 SYSTEM 运行，TUN 无需应用提权", |ui| {
+                    if ui.button("安装服务").clicked() {
+                        app.send(Cmd::InstallService);
+                    }
+                    if ui.button("卸载服务").clicked() {
+                        app.send(Cmd::UninstallService);
+                    }
+                });
+                let sm = v.enable_service_mode;
+                row(ui, p, "使用服务模式", "需先安装服务；开启后内核由服务托管", |ui| {
+                    if crate::ui::switch(ui, sm, p).clicked() {
+                        apply_verge(app, |s| s.enable_service_mode = !sm);
+                    }
+                });
+            }
             row(ui, p, "重启内核", "重新启动 mihomo 进程", |ui| {
                 if ui.button("重启").clicked() {
                     app.send(Cmd::RestartCore);

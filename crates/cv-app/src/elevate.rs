@@ -1,5 +1,14 @@
 //! 以管理员/root 权限重启本程序
-/// 用提权方式启动新实例（带 --elevated [--enable-tun]），返回是否成功发起
+/// 以管理员身份运行任意可执行文件（Windows：runas 触发 UAC；Unix：sudo/pkexec）
+#[cfg(target_os = "windows")]
+pub fn run_elevated(exe: &str, args: &[&str]) -> bool {
+    let mut cmd = runas::Command::new(exe);
+    for a in args {
+        cmd.arg(a);
+    }
+    cmd.status().is_ok()
+}
+
 #[cfg(target_os = "windows")]
 pub fn restart_elevated(extra_args: &[&str]) -> bool {
     let exe = std::env::current_exe().ok().map(|p| p.to_string_lossy().into_owned());

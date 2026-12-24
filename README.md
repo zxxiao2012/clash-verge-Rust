@@ -105,11 +105,13 @@ crates/cv-app           # egui 桌面应用
 
 ## 与原版的差异（已知限制）
 
-- 未实现 **服务模式**（clash-verge-service）：内核以当前用户权限运行，TUN 需要整体提权（`--elevated`）
-- 未实现 **PAC 模式**、UWP 回环解除工具（原版 Windows 调用 sysproxy/enableLoopback 的部分场景）
-- 订阅 `rules/proxies/groups` 伴生条目类型未实现（merge/script 伴生完整支持）
-- 无自动更新（应用自身升级）、备份/WebDAV、热键、轻量模式、Tailscale/链式代理编辑器
-- 界面为 egui 自绘，无 WebDAV/网页前端；界面语言为中文（原版多语言未移植）
+- **服务模式**（`cv-service.exe`，仅 Windows）：安装后 mihomo 以 SYSTEM 运行、TUN 免应用提权；通过设置页"安装服务"按钮（UAC）部署，HTTP+token 本地通信
+- **热键**：系统代理 / TUN / 显示窗口 三组全局热键（global-hotkey）
+- **自动更新**：检查 GitHub Releases 新版本，Windows 下载 setup.exe 静默升级，其余平台跳转浏览器
+- PAC 模式、UWP 回环解除、备份（本地 zip）/WebDAV 云备份、轻量模式（v2.6.1+ 批次已实现）
+- 订阅 `rules/proxies/groups` 伴生条目（prepend/append 列表文件）已实现
+- 未实现：Tailscale/链式代理编辑器、多语言界面（仅中文）、macOS/Linux 服务模式
+- 界面为 egui 自绘，无 Web 前端
 - 不读取原版用户数据；独立数据目录 + "从已安装导入"一键迁移
 
 ## 测试

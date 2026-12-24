@@ -51,6 +51,25 @@ pub fn clear_sysproxy() -> Result<()> {
     key.set_value("ProxyEnable", &0u32)?;
     let _ = key.delete_value("ProxyServer");
     let _ = key.delete_value("ProxyOverride");
+    let _ = key.delete_value("AutoConfigURL");
+    refresh();
+    Ok(())
+}
+
+/// PAC 模式：AutoConfigURL 指向本地 pac.js（file:// URL），关闭手动代理
+pub fn set_pac(url: &str) -> Result<()> {
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    let (key, _) = hkcu.create_subkey(INET_KEY)?;
+    key.set_value("ProxyEnable", &0u32)?;
+    key.set_value("AutoConfigURL", &url)?;
+    refresh();
+    Ok(())
+}
+
+pub fn clear_pac() -> Result<()> {
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    let (key, _) = hkcu.create_subkey(INET_KEY)?;
+    let _ = key.delete_value("AutoConfigURL");
     refresh();
     Ok(())
 }

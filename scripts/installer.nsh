@@ -43,6 +43,7 @@ Section "Clash Verge Cust" SEC01
   SetOverwrite on
   File "${DIST}\clash-verge-cust.exe"
   File "${DIST}\verge-mihomo.exe"
+  File "${DIST}\cv-service.exe"
   File /r "${DIST}\resources\*.*"
 
   CreateDirectory "$SMPROGRAMS\Clash Verge Cust"
@@ -60,15 +61,18 @@ Section "Clash Verge Cust" SEC01
 SectionEnd
 
 Section "Uninstall"
-  ; 结束进程（忽略失败）
+  ; 结束进程（忽略失败）；若装过服务模式则先卸载服务
   nsExec::Exec 'taskkill /F /IM clash-verge-cust.exe'
   nsExec::Exec 'taskkill /F /IM verge-mihomo.exe'
+  nsExec::Exec '"$INSTDIR\cv-service.exe" --uninstall'
+  nsExec::Exec 'taskkill /F /IM cv-service.exe'
   Sleep 500
 
   Delete "$DESKTOP\Clash Verge Cust.lnk"
   RMDir /r "$SMPROGRAMS\Clash Verge Cust"
   Delete "$INSTDIR\clash-verge-cust.exe"
   Delete "$INSTDIR\verge-mihomo.exe"
+  Delete "$INSTDIR\cv-service.exe"
   RMDir /r "$INSTDIR\resources"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"

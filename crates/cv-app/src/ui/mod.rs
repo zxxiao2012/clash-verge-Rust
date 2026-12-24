@@ -184,3 +184,72 @@ pub fn setting_row(
     });
     ui.add_space(6.0);
 }
+
+/// 更新对话框（有新版本时显示）
+pub fn show_update_dialog(ctx: &egui::Context, app: &mut App) {
+    if app.state.update_info.is_none() {
+        return;
+    }
+    let dark = !matches!(app.state.verge.theme_mode.as_str(), "light");
+    let p = palette(dark);
+    egui::Window::new("发现新版本")
+        .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+        .resizable(false)
+        .collapsible(false)
+        .show(ctx, |ui| {
+            let info = app.state.update_info.as_ref().unwrap();
+            ui.set_width(420.0);
+            ui.label(
+                RichText::new(format!("{}  →  {}", info.current, info.latest))
+                    .size(17.0)
+                    .strong(),
+            );
+            ui.add_space(6.0);
+            if !info.notes.is_empty() {
+                ui.label(RichText::new("更新日志").size(12.0).weak());
+                egui::ScrollArea::vertical().max_height(160.0).show(ui, |ui| {
+                    ui.label(RichText::new(&info.notes).size(12.0).monospace());
+                });
+            }
+            ui.add_space(6.0);
+
+            // Windows：匹配当前架构的安装包一键静默安装
+            #[cfg(windows)]
+            {
+                let arch = if std::env::consts::ARCH == "x86_64" { "x64" } else { "arm64" };
+                let setup = info
+                    .assets
+                    .iter()
+                    .find(|(n, _)| n.contains("setup.exe") && n.contains(arch))
+                    .cloned();
+                ui.horizontal(|ui| {
+                    if ui.button("📥 下载并安装").clicked() {
+                        if let Some((_, url)) = setup {
+                            let url = url.clone();
+                            app.state.update_info = None;
+                            app.send(crate::worker::Cmd::DoUpdate { url });
+                        } else {
+                            app.state.update_info = None;
+                            let _ = cv_core::util::open_url(
+                                "https://github.com/zxxiao2012/clash-verge-cust/releases/latest",
+                            );
+                        }
+                    }
+                    if ui.button("稍后").clicked() {
+                        app.state.update_info = None;
+                    }
+                });
+            }
+            #[cfg(not(windows))]
+            {
+                ui.label(RichText::new("请从发布页下载对应平台的安装包：").size(12.0).weak());
+                for (name, url) in info.assets.iter().take(8) {
+                    ui.hyperlink_to(name, url);
+                }
+                if ui.button("稍后").clicked() {
+                    app.state.update_info = None;
+                }
+            }
+        });
+    let _ = p;
+}

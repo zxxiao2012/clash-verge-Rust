@@ -3,7 +3,12 @@ use crate::tray::{Tray, TrayAction, QUEUE};
 use crate::ui;
 use eframe::egui;
 use egui::{Color32, ViewportCommand};
+use once_cell::sync::Lazy;
+use parking_lot::Mutex;
 use std::sync::mpsc::{Receiver, Sender};
+
+/// 热键槽位 → 托盘动作映射（热键线程查询）
+static HOTKEY_SLOTS: Lazy<Mutex<Vec<(u32, u8)>>> = Lazy::new(|| Mutex::new(Vec::new()));
 
 pub struct App {
     pub state: State,
@@ -13,6 +18,9 @@ pub struct App {
     pub elevated: bool,
     pub auto_tun_pending: bool,
     pub silent_start_done: bool,
+    hotkey_manager: Option<global_hotkey::GlobalHotKeyManager>,
+    hotkeys: Vec<global_hotkey::hotkey::HotKey>,
+    hotkey_thread_started: bool,
 }
 
 impl App {
@@ -35,6 +43,9 @@ impl App {
             elevated,
             auto_tun_pending: auto_tun,
             silent_start_done: false,
+            hotkey_manager: None,
+            hotkeys: Vec::new(),
+            hotkey_thread_started: false,
         }
     }
 
@@ -152,8 +163,16 @@ impl eframe::App for App {
 
         // 处理 worker 事件
         while let Ok(evt) = self.evt_rx.try_recv() {
+            let is_verge_evt = matches!(evt, Event::VergeChanged(_));
+            let is_init_evt = matches!(evt, Event::Init { .. });
             self.state.handle_event(evt);
+            if is_init_evt || is_verge_evt {
+                self.rebuild_hotkeys();
+            }
         }
+
+        // 更新对话框
+        ui::show_update_dialog(ctx, self);
 
         // 托盘动作
         self.handle_tray_actions(ctx);
@@ -358,6 +377,80 @@ impl App {
         let Some(ed) = self.state.editor.clone() else { return };
         self.send(Cmd::SaveProfileFile { uid: ed.uid, content: ed.content.clone() });
         self.state.editor = None;
+    }
+
+    /// 按 verge 设置重建全局热键（槽位 0=系统代理 1=TUN 2=显示窗口）
+    pub fn rebuild_hotkeys(&mut self) {
+        use global_hotkey::hotkey::HotKey;
+        use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
+
+        if self.hotkey_manager.is_none() {
+            self.hotkey_manager = GlobalHotKeyManager::new().ok();
+        }
+        let Some(manager) = self.hotkey_manager.as_ref() else { return };
+
+        // 事件转发线程（只启动一次）：热键 → 托盘动作队列
+        if !self.hotkey_thread_started {
+            self.hotkey_thread_started = true;
+            std::thread::spawn(|| {
+                let recv = GlobalHotKeyEvent::receiver();
+                loop {
+                    if let Ok(ev) = recv.recv() {
+                        if ev.state() != HotKeyState::Pressed {
+                            continue;
+                        }
+                        let id = ev.id();
+                        let slot = HOTKEY_SLOTS
+                            .lock()
+                            .iter()
+                            .find(|(hid, _)| *hid == id)
+                            .map(|(_, s)| *s);
+                        let action = match slot {
+                            Some(0) => Some(TrayAction::ToggleSysProxy),
+                            Some(1) => Some(TrayAction::ToggleTun),
+                            Some(2) => Some(TrayAction::Show),
+                            _ => None,
+                        };
+                        if let Some(a) = action {
+                            QUEUE.lock().push_back(a);
+                        }
+                    }
+                }
+            });
+        }
+
+        // 注销旧的
+        for hk in self.hotkeys.drain(..) {
+            let _ = manager.unregister(hk);
+        }
+        HOTKEY_SLOTS.lock().clear();
+
+        let defs: [(Option<String>, u8); 3] = [
+            (self.state.verge.hotkey_sysproxy.clone(), 0),
+            (self.state.verge.hotkey_tun.clone(), 1),
+            (self.state.verge.hotkey_window.clone(), 2),
+        ];
+        for (text, slot) in defs {
+            let Some(text) = text else { continue };
+            let t = text.trim();
+            if t.is_empty() {
+                continue;
+            }
+            match t.parse::<HotKey>() {
+                Ok(hk) => match manager.register(hk) {
+                    Ok(()) => {
+                        HOTKEY_SLOTS.lock().push((hk.id(), slot));
+                        self.hotkeys.push(hk);
+                    }
+                    Err(e) => {
+                        self.state.toast(true, format!("注册热键 {t} 失败: {e}"));
+                    }
+                },
+                Err(e) => {
+                    self.state.toast(true, format!("热键 {t} 无法解析: {e}"));
+                }
+            }
+        }
     }
 }
 

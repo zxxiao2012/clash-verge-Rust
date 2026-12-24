@@ -64,6 +64,25 @@ pub fn clear_sysproxy() -> Result<()> {
     for svc in services() {
         let _ = run(&["-setwebproxystate", &svc, "off"]);
         let _ = run(&["-setsecurewebproxystate", &svc, "off"]);
+        let _ = run(&["-setautoproxystate", &svc, "off"]);
+    }
+    Ok(())
+}
+
+/// PAC 模式：每个网络服务设置自动代理 URL
+pub fn set_pac(url: &str) -> Result<()> {
+    for svc in services() {
+        let _ = run(&["-setautoproxyurl", &svc, url]);
+        let _ = run(&["-setautoproxystate", &svc, "on"]);
+        let _ = run(&["-setwebproxystate", &svc, "off"]);
+        let _ = run(&["-setsecurewebproxystate", &svc, "off"]);
+    }
+    Ok(())
+}
+
+pub fn clear_pac() -> Result<()> {
+    for svc in services() {
+        let _ = run(&["-setautoproxystate", &svc, "off"]);
     }
     Ok(())
 }
