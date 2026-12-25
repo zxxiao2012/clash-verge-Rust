@@ -17,7 +17,7 @@ Unicode true
 !endif
 
 Name "Clash Verge Cust ${VERSION}"
-OutFile "${DIST}\Clash.Verge_${VERSION}_${ARCH}-setup.exe"
+OutFile "${DIST}\Clash.Verge.Rust_${VERSION}_${ARCH}-setup.exe"
 InstallDir "$PROGRAMFILES64\Clash Verge Cust"
 InstallDirRegKey HKLM "Software\ClashVergeCust" "InstallDir"
 RequestExecutionLevel admin

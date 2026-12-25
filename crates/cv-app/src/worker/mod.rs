@@ -1507,7 +1507,7 @@ fn import_installed(mut verge: Verge) -> anyhow::Result<(Verge, Profiles, String
 
 // ---------- 应用更新辅助（GitHub Releases） ----------
 
-const UPDATE_REPO: &str = "https://api.github.com/repos/zxxiao2012/clash-verge-cust/releases/latest";
+const UPDATE_REPO: &str = "https://api.github.com/repos/zxxiao2012/clash-verge-Rust/releases/latest";
 
 fn version_gt(a: &str, b: &str) -> bool {
     let pa: Vec<u64> = a.split('.').map(|s| s.trim().parse().unwrap_or(0)).collect();

@@ -60,9 +60,9 @@ Windows 资源（exe 图标）由 `build.rs`（winresource）嵌入，需要 Win
 
 | 平台 | 产物 |
 |---|---|
-| Windows x64 / arm64 | `Clash.Verge_{V}_{arch}-setup.exe`（NSIS 安装器）、`Clash.Verge_{V}_{arch}.zip`（便携版） |
-| macOS aarch64 / x64 | `Clash.Verge_{V}_{arch}.dmg`、`Clash.Verge_{V}_{arch}.app.tar.gz`（ad-hoc 签名） |
-| Linux amd64 / arm64 / armhf | `Clash.Verge_{V}_{arch}.deb`（dpkg-deb）；amd64/arm64 另有 `.rpm`（cargo-generate-rpm） |
+| Windows x64 / arm64 | `Clash.Verge.Rust_{V}_{arch}-setup.exe`（NSIS 安装器）、`Clash.Verge.Rust_{V}_{arch}.zip`（便携版） |
+| macOS aarch64 / x64 | `Clash.Verge.Rust_{V}_{arch}.dmg`、`Clash.Verge.Rust_{V}_{arch}.app.tar.gz`（ad-hoc 签名） |
+| Linux amd64 / arm64 / armhf | `Clash.Verge.Rust_{V}_{arch}.deb`（dpkg-deb）；amd64/arm64 另有 `.rpm`（rpmbuild） |
 
 - 内核：MetaCubeX/mihomo latest（版本源 `version.txt`；darwin 用 go122 变体、win-x64/linux-x64 用 v2 变体，映射对齐原版 prebuild.mjs）
 - Geo：MetaCubeX/meta-rules-dat（Country.mmdb / ASN.mmdb / geoip.dat / geosite.dat）
