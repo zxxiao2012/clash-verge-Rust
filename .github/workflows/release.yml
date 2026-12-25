@@ -94,7 +94,7 @@ jobs:
           cp target/${{ matrix.target }}/release/clash-verge-cust "$APP/Contents/MacOS/"
           cp dist/verge-mihomo "$APP/Contents/MacOS/"
           cp -r dist/resources/* "$APP/Contents/Resources/" 2>/dev/null || true
-          sed -i -E "s#(<string>)2\.[0-9]+\.[0-9]+(</string>)#\1${GITHUB_REF_NAME#v}\2#" scripts/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${GITHUB_REF_NAME#v}" -c "Set :CFBundleVersion ${GITHUB_REF_NAME#v}" scripts/Info.plist
           cp scripts/Info.plist "$APP/Contents/"
           codesign --force --deep --sign - "$APP"
           tar -czf "dist/Clash.Verge.Rust_${{ github.ref_name }}_${{ matrix.arch }}.app.tar.gz" "$APP"
