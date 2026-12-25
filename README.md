@@ -1,4 +1,4 @@
-# Clash Verge Cust
+# Clash Verge Rust
 
 Clash Verge Rev（对齐 **v2.6.1**）的 **纯 Rust 复刻版** —— 用 Rust（egui GUI + tokio 后台）重新实现桌面客户端，调用 mihomo 内核（`verge-mihomo`）处理实际代理流量。不依赖 Node.js / WebView / Tauri，跨 Windows / macOS / Linux。
 

@@ -50,13 +50,13 @@ fn main() -> eframe::Result {
                 width: icon_image.width as u32,
                 height: icon_image.height as u32,
             }))
-            .with_title("Clash Verge Cust"),
+            .with_title("Clash Verge Rust"),
         ..Default::default()
     };
 
     let cmd_tx2 = cmd_tx.clone();
     let result = eframe::run_native(
-        "Clash Verge Cust",
+        "Clash Verge Rust",
         native_options,
         Box::new(move |cc| {
             Ok(Box::new(app::App::new(cc, cmd_tx2.clone(), evt_rx, elevated, auto_tun)))

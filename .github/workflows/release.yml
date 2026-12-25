@@ -89,15 +89,16 @@ jobs:
         run: cargo build --release -p cv-app --target ${{ matrix.target }}
       - name: Make app bundle
         run: |
-          APP="Clash Verge Cust.app"
+          APP="Clash Verge Rust.app"
           mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
           cp target/${{ matrix.target }}/release/clash-verge-cust "$APP/Contents/MacOS/"
           cp dist/verge-mihomo "$APP/Contents/MacOS/"
           cp -r dist/resources/* "$APP/Contents/Resources/" 2>/dev/null || true
+          sed -i -E "s#(<string>)2\.[0-9]+\.[0-9]+(</string>)#\1${GITHUB_REF_NAME#v}\2#" scripts/Info.plist
           cp scripts/Info.plist "$APP/Contents/"
           codesign --force --deep --sign - "$APP"
           tar -czf "dist/Clash.Verge.Rust_${{ github.ref_name }}_${{ matrix.arch }}.app.tar.gz" "$APP"
-          hdiutil create -volname "Clash Verge Cust" -srcfolder "$APP" -ov -format UDZO "dist/Clash.Verge.Rust_${{ github.ref_name }}_${{ matrix.arch }}.dmg"
+          hdiutil create -volname "Clash Verge Rust" -srcfolder "$APP" -ov -format UDZO "dist/Clash.Verge.Rust_${{ github.ref_name }}_${{ matrix.arch }}.dmg"
       - uses: actions/upload-artifact@v4
         with:
           name: macos-${{ matrix.arch }}
@@ -149,7 +150,7 @@ jobs:
           cp dist/resources/* "$STG/usr/share/clash-verge-cust/resources/" 2>/dev/null || true
           cp assets/icon.png "$STG/usr/share/icons/hicolor/256x256/apps/clash-verge-cust.png"
           cp scripts/clash-verge-cust.desktop "$STG/usr/share/applications/"
-          printf 'Package: clash-verge-cust\nVersion: %s\nArchitecture: %s\nMaintainer: ClashVergeCust\nDepends: libgtk-3-0t64 | libgtk-3-0, libayatana-appindicator3-1\nDescription: Clash GUI in Rust (port of Clash Verge Rev)\n' "${VER#v}" "${{ matrix.debarch }}" > dist/pkg/DEBIAN/control
+          printf 'Package: clash-verge-cust\nVersion: %s\nArchitecture: %s\nMaintainer: ClashVergeRust\nDepends: libgtk-3-0t64 | libgtk-3-0, libayatana-appindicator3-1\nDescription: Clash Verge Rust - Clash GUI in pure Rust (port of Clash Verge Rev)\n' "${VER#v}" "${{ matrix.debarch }}" > dist/pkg/DEBIAN/control
           cp -r "$STG/usr" dist/pkg/
           dpkg-deb --build dist/pkg "dist/Clash.Verge.Rust_${VER}_${{ matrix.arch }}.deb"
       - name: Package rpm
@@ -199,7 +200,7 @@ jobs:
             cp dist/resources/* "$STG/usr/share/clash-verge-cust/resources/" 2>/dev/null || true
             cp assets/icon.png "$STG/usr/share/icons/hicolor/256x256/apps/clash-verge-cust.png"
             cp scripts/clash-verge-cust.desktop "$STG/usr/share/applications/"
-            printf "Package: clash-verge-cust\nVersion: %s\nArchitecture: armhf\nMaintainer: ClashVergeCust\nDepends: libgtk-3-0t64 | libgtk-3-0, libayatana-appindicator3-1\nDescription: Clash GUI in Rust (port of Clash Verge Rev)\n" "${VER#v}" > dist/pkg/DEBIAN/control
+            printf "Package: clash-verge-cust\nVersion: %s\nArchitecture: armhf\nMaintainer: ClashVergeRust\nDepends: libgtk-3-0t64 | libgtk-3-0, libayatana-appindicator3-1\nDescription: Clash Verge Rust - Clash GUI in pure Rust (port of Clash Verge Rev)\n" "${VER#v}" > dist/pkg/DEBIAN/control
             cp -r "$STG/usr" dist/pkg/
             dpkg-deb --build dist/pkg "dist/Clash.Verge.Rust_${VER}_armhf.deb"
             '

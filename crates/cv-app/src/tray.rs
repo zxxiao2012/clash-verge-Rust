@@ -85,10 +85,10 @@ impl Tray {
     pub fn build() -> anyhow::Result<Self> {
         let img = crate::icon::app_icon_image();
         let icon = tray_icon::Icon::from_rgba(img.rgba, img.width as u32, img.height as u32)?;
-        let menu = build_menu(false, false, "rule", None, &[], &[], "2.6.1")?;
+        let menu = build_menu(false, false, "rule", None, &[], &[], env!("CARGO_PKG_VERSION"))?;
         let tray = TrayIconBuilder::new()
             .with_menu(Box::new(menu))
-            .with_tooltip("Clash Verge Cust")
+            .with_tooltip("Clash Verge Rust")
             .with_icon(icon)
             .build()?;
         Ok(Self { icon: tray })
@@ -141,14 +141,14 @@ impl Tray {
                     Some(&key.current),
                     &key.profiles,
                     &groups,
-                    "2.6.1",
+                    env!("CARGO_PKG_VERSION"),
                 ) {
                     let _ = self.icon.set_menu(Some(Box::new(menu)));
                 }
             }
         }
         let (up, down) = state.cur_speed;
-        let tip = format!("Clash Verge Cust\n↑ {} ↓ {}", fmt_speed(up), fmt_speed(down));
+        let tip = format!("Clash Verge Rust\n↑ {} ↓ {}", fmt_speed(up), fmt_speed(down));
         let _ = self.icon.set_tooltip(Some(&tip));
         let img = crate::icon::tray_image(state.verge.enable_system_proxy, state.verge.enable_tun_mode);
         let _ = self.icon.set_icon(Some(img));
@@ -267,7 +267,7 @@ fn build_menu(
 pub fn focus_existing() {
     use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowW, SetForegroundWindow, SW_SHOW, ShowWindow};
     unsafe {
-        let title: Vec<u16> = "Clash Verge Cust\0".encode_utf16().collect();
+        let title: Vec<u16> = "Clash Verge Rust\0".encode_utf16().collect();
         let hwnd = FindWindowW(title.as_ptr(), std::ptr::null());
         if !hwnd.is_null() {
             ShowWindow(hwnd, SW_SHOW);

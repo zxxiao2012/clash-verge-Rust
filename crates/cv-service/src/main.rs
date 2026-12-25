@@ -26,7 +26,7 @@ mod imp {
     };
 
     const SERVICE_NAME: &str = "clash_verge_cust_service";
-    const SERVICE_DISPLAY: &str = "Clash Verge Cust Service";
+    const SERVICE_DISPLAY: &str = "Clash Verge Rust Service";
     const PORT: u16 = 33211;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -303,7 +303,7 @@ mod imp {
             &info,
             ServiceAccess::QUERY_STATUS | ServiceAccess::START | ServiceAccess::CHANGE_CONFIG,
         )?;
-        let _ = svc.set_description("Clash Verge Cust 内核管理服务（mihomo 以 SYSTEM 运行，TUN 免应用提权）");
+        let _ = svc.set_description("Clash Verge Rust 内核管理服务（mihomo 以 SYSTEM 运行，TUN 免应用提权）");
         svc.start::<&str>(&[])?;
         println!("服务已安装并启动（端口 {PORT}）");
         Ok(())

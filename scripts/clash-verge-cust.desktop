@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Clash Verge Cust
+Name=Clash Verge Rust
 GenericName=Proxy Client
-Comment=Clash GUI in Rust (port of Clash Verge Rev)
+Comment=Clash Verge Rust — Clash GUI in pure Rust (port of Clash Verge Rev)
 Exec=clash-verge-cust
 Terminal=false
 Categories=Network;Utility;

@@ -24,7 +24,7 @@ pub fn build_pac_script(verge: &Verge) -> String {
     let mixed = verge.verge_mixed_port;
     let socks = verge.verge_socks_port;
     format!(
-        r#"// Clash Verge Cust 生成的 PAC 文件
+        r#"// Clash Verge Rust 生成的 PAC 文件
 // 由系统代理 PAC 模式使用；手动修改会在下次切换时被覆盖
 
 function FindProxyForURL(url, host) {{

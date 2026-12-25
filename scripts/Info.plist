@@ -7,19 +7,19 @@
 	<key>CFBundleExecutable</key>
 	<string>clash-verge-cust</string>
 	<key>CFBundleIdentifier</key>
-	<string>com.clashverge.cust</string>
+	<string>com.clashverge.rust</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Clash Verge Cust</string>
+	<string>Clash Verge Rust</string>
 	<key>CFBundleDisplayName</key>
-	<string>Clash Verge Cust</string>
+	<string>Clash Verge Rust</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>2.6.1</string>
+	<string>2.6.2</string>
 	<key>CFBundleVersion</key>
-	<string>2.6.1</string>
+	<string>2.6.2</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>10.15</string>
 	<key>LSUIElement</key>

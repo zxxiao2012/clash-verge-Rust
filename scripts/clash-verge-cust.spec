@@ -13,7 +13,7 @@ AutoReqProv:    no
 BuildRoot:      %{_topdir}/BUILDROOT/%{name}-%{version}-%{release}.%{_arch}
 
 %description
-Clash Verge Cust — pure-Rust port of Clash Verge Rev, with mihomo sidecar,
+Clash Verge Rust — pure-Rust port of Clash Verge Rev, with mihomo sidecar,
 subscription management, proxy groups, traffic/connection monitoring, tray.
 
 %prep

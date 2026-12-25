@@ -221,7 +221,7 @@ impl eframe::App for App {
                         egui::FontId::proportional(16.0),
                         Color32::WHITE,
                     );
-                    ui.label(egui::RichText::new("Clash Verge Cust").size(15.0).strong());
+                    ui.label(egui::RichText::new("Clash Verge Rust").size(15.0).strong());
                 });
                 ui.add_space(12.0);
 
